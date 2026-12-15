@@ -139,7 +139,7 @@
   // near Earth; thin: how quickly that gap closes. fall and flap: the pull down and the kick of one tap.
   const T = { cap: 2000, drag: 0.2, grow: 15000, rocks: 2300, thin: 70000, fall: 1500, flap: 560 };
   const START = { x: 0, y: 325 };
-  const CAR_X = 9200; // one red roadster, between Mars and Jupiter
+  const CAR_X = 9200, CAR_BOOST = 700; // one red roadster, between Mars and Jupiter, worth more than any coin
 
   let mode = "aim", t = { x: 0, y: START.y, vx: 0, vy: 0, rot: 0 }, cam = 0, coins = [], nextCoin = 700, rocks = [], nextRock = 2700, car = null, parts = [], trail = [];
   let passed = 0, streak = 0, lastHit = -9, clock = 0, hits = 0, flaps = 0, shake = 0, why = "";
@@ -292,7 +292,13 @@
       coins = coins.filter((c) => c.x > cam - viewW);
       for (const r of rocks) { r.rot += r.spin * dt; if (Math.hypot(r.x - t.x, r.y - t.y) < r.r * 0.86 + 17) return crash("asteroid"); }
       rocks = rocks.filter((r) => r.x > cam - viewW);
-      if (car && Math.abs(car.x - t.x) < 100 && Math.abs(car.y - t.y) < 48) return crash("roadster");
+      // The roadster is a lift, the biggest there is: it has been going this way since 2018.
+      if (car && !car.hit && Math.abs(car.x - t.x) < 100 && Math.abs(car.y - t.y) < 48) {
+        car.hit = 1; t.vx = Math.min(T.cap, t.vx + CAR_BOOST);
+        burst(car.x, car.y, "#ff3b30", 22); burst(car.x, car.y, "#fff", 12); shake = 0.3;
+        tone(300, 0.45, "triangle", 0.1, 1400);
+        if (!trial) parts.push({ x: car.x, y: car.y - 50, vx: 0, vy: -60, life: 1.3, text: "+ROADSTER", c: "#fff" });
+      }
 
       const end = BODIES.at(-1);
       if (end.sun && t.x > end.x - end.r * 0.86) { burst(t.x, t.y, "#ffd76a", 30); burst(t.x, t.y, "#ff8a1e", 22); shake = 0.5; tone(300, 0.9, "sawtooth", 0.1, 40); return finish("sun"); }
@@ -326,7 +332,8 @@
     if (!aim || aim.hit || aim.x < t.x) { aim = coins.find((c) => !c.hit && c.x > t.x + 40 && !c.skip); if (aim && rnd2() > auto) { aim.skip = 1; aim = null; } }
     let want = aim ? aim.y : (LO() + HI()) / 2;
     const reach = Math.max(300, t.vx * 0.5);
-    const things = car ? [...rocks, { x: car.x, y: car.y, r: 80 }] : rocks;
+    if (car && !car.hit && car.x > t.x && car.x - t.x < 3000) want = car.y;
+    const things = rocks;
     for (const r of things) {
       const dx = r.x - t.x;
       if (dx < -40 || dx > reach) continue;
@@ -345,7 +352,7 @@
     p.querySelector("h1").textContent = reason === "sun" ? "Too close to the Sun" : fmt(d) + " AU";
     const first = BODIES[0].name, where = furthest() ? "past " + furthest() : "short of " + first;
     const reach = reason === "sun" ? "into the Sun" : where;
-    $("how").textContent = (reason === "sun" ? `You flung it ${fmt(d)} AU the wrong way` : reason === "asteroid" ? `Hit an asteroid ${where}` : reason === "roadster" ? `Rear-ended a red roadster ${where}. It has been out here since 2018` : furthest() ? `Ran out of speed ${where}` : "You did not reach " + first)
+    $("how").textContent = (reason === "sun" ? `You flung it ${fmt(d)} AU the wrong way` : reason === "asteroid" ? `Hit an asteroid ${where}` : furthest() ? `Ran out of speed ${where}` : "You did not reach " + first)
       + (hits ? `, off ${hits} coin${hits === 1 ? "" : "s"}.` : ".") + (record && hits ? " A new best." : "") + (reason === "sun" ? " Go the other way." : "");
     $("row").innerHTML = '<button class="go" id="again">Fling again</button><a class="btn alt" id="tweet" target="_blank" rel="noopener">Share on X</a><button class="alt" id="pic">Copy image</button><button class="alt" id="share">Copy text</button>';
     $("next").textContent = reason === "sun" ? "Next: the on-ramp." : passed < BODIES.length ? `Next: ${BODIES[passed].name}, ${fmt(BODIES[passed].au)} AU out` : "Nothing left to pass. Voyager 1 is behind you.";
@@ -805,10 +812,10 @@
     // What is coming from beyond the edge of the screen, flagged a moment ahead.
     if (mode === "fly") {
       const soon = right + t.vx * 0.55;
-      for (const r of car ? [...rocks, car] : rocks) {
+      for (const r of car && !car.hit ? [...rocks, car] : rocks) {
         if (r.x <= right || r.x > soon) continue;
         g.globalAlpha = 0.45 + 0.55 * Math.abs(Math.sin(now / 90));
-        g.fillStyle = "#ff4d5e"; g.beginPath(); g.moveTo(right - 12, r.y); g.lineTo(right - 34, r.y - 14); g.lineTo(right - 34, r.y + 14); g.closePath(); g.fill();
+        g.fillStyle = r === car ? "#ffd76a" : "#ff4d5e"; g.beginPath(); g.moveTo(right - 12, r.y); g.lineTo(right - 34, r.y - 14); g.lineTo(right - 34, r.y + 14); g.closePath(); g.fill();
         g.globalAlpha = 1;
       }
     }

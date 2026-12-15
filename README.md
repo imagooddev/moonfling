@@ -1,6 +1,6 @@
 # Moonfling
 
-Fling the logo off the on-ramp, then tap to boost up: catch coins for speed, miss the asteroids (and one red roadster), and see how far across the solar system it gets, from the Moon to Voyager 1.
+Fling the logo off the on-ramp, then tap to boost up: catch coins for speed, miss the asteroids, catch the one red roadster for the biggest boost, and see how far across the solar system it gets, from the Moon to Voyager 1.
 
 A fan-made game for MoonPay's prompt competition. Not affiliated with MoonPay.
 
