@@ -44,7 +44,8 @@
   #panel.end button, #panel.end a.btn { font-size: 16px; padding: 13px 20px; }
   #route i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
   #route i.on { background: var(--c); }
-  #next { font-size: 14px; color: var(--soft); margin-top: 10px; }
+  #next, #tip { font-size: 14px; color: var(--soft); margin-top: 10px; }
+  #tip { margin-top: 14px; text-wrap: balance; }
   #panel.start { align-items: start; padding-top: 16vh; }
   #panel.start h1 { font-size: clamp(34px, 8vw, 60px); }
   #panel.hide { display: none; }
@@ -68,6 +69,7 @@
   <p id="how">Drag back and let go. Then tap to boost up: catch coins, miss asteroids.</p>
   <div id="route"></div><div id="next"></div>
   <div class="row" id="row"></div>
+  <div id="tip"></div>
 </div></div>
 <button id="mute" class="alt" aria-pressed="false">Sound on</button>
 <div id="foot"><span>A fan-made game for MoonPay's prompt competition.</span> <span>Not affiliated with MoonPay.</span></div>
@@ -148,7 +150,7 @@
     const p = $("panel"); p.className = "start";
     p.querySelector("h1").textContent = "How far can you fling it?";
     $("how").textContent = "Drag back and let go. Then tap to boost up: catch coins, miss asteroids.";
-    $("row").innerHTML = ""; $("route").innerHTML = ""; $("next").textContent = "";
+    $("row").innerHTML = ""; $("route").innerHTML = ""; $("next").textContent = ""; $("tip").textContent = "";
     hud();
   }
 
@@ -346,16 +348,10 @@
       try { await copyPic(); $("pic").textContent = "Image copied"; }
       catch { const l = document.createElement("a"); l.href = img.src; l.download = "moonfling.png"; l.click(); $("pic").textContent = "Image saved"; }
     };
-    // On a phone the share sheet takes the picture and the words together. On a desktop X's post box
-    // takes words only, so the picture goes on the clipboard to be pasted in.
+    // X's post box takes words only, so the picture goes on the clipboard to be pasted in.
     $("tweet").href = "https://x.com/intent/post?text=" + encodeURIComponent(text);
-    $("tweet").onclick = (e) => {
-      if (shot && matchMedia("(pointer: coarse)").matches && navigator.canShare) {
-        const file = new File([shot], "moonfling.png", { type: "image/png" });
-        if (navigator.canShare({ files: [file] })) { e.preventDefault(); navigator.share({ files: [file], text }).catch(() => {}); return; }
-      }
-      if (shot) copyPic().then(() => ($("next").textContent = "Score image copied. Paste it into the post."), () => ($("next").textContent = "Use Copy image, then paste it into the post."));
-    };
+    $("tweet").onclick = () => { if (shot) copyPic().catch(() => {}); };
+    $("tip").textContent = "Share on X copies the picture too: paste it into the post.";
     if (reason === "slow") tone(440, 0.6, "sine", 0.06, 220);
     hud();
   }
