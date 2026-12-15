@@ -137,7 +137,7 @@
   const MAX_PULL = 220, MAX_V = 920; // a longer pull than it needs: the logo slides back to the sign, the top speed is the same
   // cap: top speed. drag: how fast speed bleeds. grow: how quickly coins thin out. rocks: the gap between asteroids
   // near Earth; thin: how quickly that gap closes. fall and flap: the pull down and the kick of one tap.
-  const T = { cap: 2000, drag: 0.2, grow: 15000, rocks: 2300, thin: 70000, fall: 1500, flap: 560 };
+  const T = { cap: 2000, drag: 0.2, grow: 30000, rocks: 2300, thin: 200000, fall: 1500, flap: 560, chain: 4, step: 0.12 };
   const START = { x: 0, y: 325 };
   const CAR_X = 9200, CAR_BOOST = 1100; // one red roadster, between Mars and Jupiter: about twice a BTC coin, and the one thing that can break the speed cap
 
@@ -283,7 +283,7 @@
         if (Math.hypot(c.x - t.x, c.y - t.y) < 62) {
           c.hit = 1; hits++;
           streak = clock - lastHit < 2.4 ? streak + 1 : 1; lastHit = clock;
-          t.vx = Math.max(t.vx, Math.min(T.cap, t.vx + c.type.boost * (1 + Math.min(4, streak - 1) * 0.12)));
+          t.vx = Math.max(t.vx, Math.min(T.cap, t.vx + c.type.boost * (1 + Math.min(T.chain, streak - 1) * T.step)));
           burst(c.x, c.y, c.type.c, 14); shake = 0.18;
           tone(520 + streak * 70, 0.16, "triangle", 0.09, 900 + streak * 90);
           if (!trial) parts.push({ x: c.x, y: c.y - 30, vx: 0, vy: -60, life: 0.9, text: c.type.say || "+" + c.type.k + (streak > 1 ? "  x" + streak : ""), c: "#fff" });
