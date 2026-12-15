@@ -1,6 +1,6 @@
 # Moonfling
 
-Fling the logo off the on-ramp, steer into coins for a boost, and see how far across the solar system it gets: the Moon, Mars, Jupiter and on to Voyager 1.
+Fling the logo off the on-ramp, then tap to boost up: catch coins for speed, miss the asteroids (and one red roadster), and see how far across the solar system it gets, from the Moon to Voyager 1.
 
 A fan-made toy for MoonPay's prompt competition. Not affiliated with MoonPay.
 
