@@ -5,8 +5,6 @@ import { join } from "node:path";
 
 const WEB = join(import.meta.dirname, "web");
 const FILES: Record<string, string> = { "/og.jpg": "image/jpeg" };
-// NASA's photographs of Earth, the Moon and the planets, all public domain.
-for (const n of ["earth", "moon", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"]) FILES[`/planets/${n}.jpg`] = "image/jpeg";
 const CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 export type Answer = { status: number; type?: string; body?: Buffer | string; headers?: Record<string, string> };
