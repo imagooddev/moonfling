@@ -141,7 +141,7 @@
   const START = { x: 0, y: 325 };
   const CAR_X = 9200, CAR_BOOST = 1100; // one red roadster, between Mars and Jupiter: about twice a BTC coin, and the one thing that can break the speed cap
 
-  let mode = "aim", t = { x: 0, y: START.y, vx: 0, vy: 0, rot: 0 }, cam = 0, coins = [], nextCoin = 700, rocks = [], nextRock = 2700, car = null, parts = [], trail = [];
+  let mode = "aim", t = { x: 0, y: START.y, vx: 0, vy: 0, rot: 0 }, cam = 0, coins = [], nextCoin = 700, rocks = [], nextRock = 5200, car = null, parts = [], trail = [];
   let passed = 0, streak = 0, lastHit = -9, clock = 0, hits = 0, flaps = 0, shake = 0, turbo = 0, why = "";
   let drag = null, trial = false, auto = 0;
   let best = Number(localStorage.getItem("moonfling.best") || 0);
@@ -149,7 +149,7 @@
   const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
 
   function reset() {
-    mode = "aim"; t = { x: START.x, y: START.y, vx: 0, vy: 0, rot: 0 }; cam = 0; coins = []; nextCoin = 700; rocks = []; nextRock = 2700; parts = []; trail = [];
+    mode = "aim"; t = { x: START.x, y: START.y, vx: 0, vy: 0, rot: 0 }; cam = 0; coins = []; nextCoin = 700; rocks = []; nextRock = 5200; parts = []; trail = [];
     passed = 0; streak = 0; lastHit = -9; clock = 0; hits = 0; flaps = 0; turbo = 0; why = ""; drag = null; car = null;
     rs = (Date.now() % 2147483646) + 1; anc = aimAt();
     document.body.classList.remove("fly");
