@@ -102,7 +102,7 @@
 
   // The way out, in the game's own units, and how far that really is.
   // AU figures are each orbit's mean distance from the Sun less Earth's 1 AU.
-  const BODIES = [
+  const OUT = [
     { x: 2000, name: "the Moon", au: 0.00257, r: 60, c: ["#e9e6f2", "#8f8aa3"], y: 190, line: "To the moon, as promised." },
     { x: 6000, name: "Mars", au: 0.52, r: 92, c: ["#ff8a5c", "#8c2f1b"], y: 470, line: "180+ countries on Earth. None here, so far." },
     { x: 13000, name: "Jupiter", au: 4.2, r: 230, c: ["#f2c9a0", "#a8683f"], y: 150, bands: 1, line: "A gas giant. No gas fees." },
@@ -112,6 +112,14 @@
     { x: 56000, name: "Pluto", au: 38.5, r: 40, c: ["#e7d3c2", "#8d7565"], y: 200, line: "Delisted in 2006. Still holding." },
     { x: 75000, name: "Voyager 1", au: 170, r: 0, y: 300, probe: 1, line: "It left in 1977 with a gold record and no wallet." },
   ];
+  // The other way, off the off-ramp: sunward. The view is mirrored and the run ends in the Sun.
+  const IN = [
+    { x: 5000, name: "Venus", au: 0.28, r: 96, c: ["#f0d9a0", "#b8894a"], y: 180, line: "Hot enough to melt lead, and cold wallets." },
+    { x: 11000, name: "Mercury", au: 0.61, r: 56, c: ["#c4bbb3", "#6b625c"], y: 470, line: "A year here lasts 88 days. Markets still never close." },
+    { x: 19000, name: "the Sun", au: 1, r: 520, c: ["#ffd76a", "#ff8a1e"], y: 320, sun: 1 },
+  ];
+  let BODIES = OUT, sunward = false;
+  const txt = (str, x, y) => { if (!sunward) return g.fillText(str, x, y); g.save(); g.translate(x, y); g.scale(-1, 1); g.fillText(str, 0, 0); g.restore(); };
   function au(x) {
     let px = 0, pa = 0;
     for (const b of BODIES) { if (x <= b.x) return pa + ((x - px) / (b.x - px)) * (b.au - pa); px = b.x; pa = b.au; }
@@ -147,11 +155,14 @@
     document.body.classList.remove("fly");
     const p = $("panel"); p.className = "start";
     p.querySelector("h1").textContent = "How far can you fling it?";
-    $("how").textContent = "Drag back and let go. Then tap to boost up: catch coins, miss asteroids.";
+    $("how").textContent = sunward ? "The off-ramp: this way lies the Sun. Drag back and let go." : "Drag back and let go. Then tap to boost up: catch coins, miss asteroids.";
     $("row").innerHTML = ""; $("route").innerHTML = ""; $("next").textContent = ""; $("tip").textContent = "";
     hud();
   }
 
+  /** The sign on the ramp turns it round. */
+  function turn() { sunward = !sunward; BODIES = sunward ? IN : OUT; reset(); tone(sunward ? 520 : 330, 0.25, "triangle", 0.07, sunward ? 260 : 660); }
+  const again = () => (why === "sun" ? turn() : reset());
   // Sound: a few tones, made here.
   let ac = null, sound = localStorage.getItem("moonfling.sound") !== "off";
   const cues = []; // what was played and when, for anyone recording the page
@@ -181,7 +192,7 @@
   function hud() {
     if (trial) return;
     $("dist").textContent = fmt(au(Math.max(0, t.x))) + " AU";
-    $("where").textContent = mode === "aim" ? "On the on-ramp" : furthest() ? "Past " + furthest() : "Leaving Earth";
+    $("where").textContent = mode === "aim" ? (sunward ? "On the off-ramp" : "On the on-ramp") : furthest() ? "Past " + furthest() : "Leaving Earth";
     $("speed").textContent = mode === "fly" && streak > 1 && clock - lastHit < 2.4 ? "x" + streak + " streak" : "";
     $("best").textContent = best ? "Best " + fmt(best) + " AU" : "";
     // The clock starts where every demo phone does.
@@ -189,10 +200,14 @@
     $("clock").textContent = Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + (mode === "aim" ? "" : ":" + String(s % 60).padStart(2, "0"));
   }
 
-  const toWorld = (e) => ({ x: e.clientX / S + cam - anchor(), y: e.clientY / S - top0() });
+  const toWorld = (e) => ({ x: (sunward ? viewW - e.clientX / S : e.clientX / S) + cam - anchor(), y: e.clientY / S - top0() });
   cv.addEventListener("pointerdown", (e) => {
     try { cv.setPointerCapture(e.pointerId); } catch {}
-    if (mode === "aim") { const p = toWorld(e); drag = { from: p, to: p }; }
+    if (mode === "aim") {
+      const p = toWorld(e), [sx, sy] = rail(0.3);
+      if (Math.abs(p.x - sx) < 58 && p.y > sy - 72 && p.y < sy - 22) return turn();
+      drag = { from: p, to: p };
+    }
     else if (mode === "fly") flap();
   });
   cv.addEventListener("pointermove", (e) => { if (drag) drag.to = toWorld(e); });
@@ -204,7 +219,7 @@
       e.preventDefault();
       if (mode === "fly") flap();
       else if (mode === "aim") launch({ len: MAX_PULL * 0.9, ux: 0.94, uy: -0.34 });
-      else if (e.code !== "ArrowUp" && e.code !== "KeyW") reset();
+      else if (e.code !== "ArrowUp" && e.code !== "KeyW") again();
     }
   });
 
@@ -221,7 +236,7 @@
     const sp = (v.len / MAX_PULL) * MAX_V;
     t.vx = sp * v.ux; t.vy = sp * v.uy;
     mode = "fly"; document.body.classList.add("fly"); $("panel").className = "hide";
-    car = { x: CAR_X, y: 150 + rnd() * 340 };
+    car = sunward ? null : { x: CAR_X, y: 150 + rnd() * 340 };
     tone(120, 0.35, "sawtooth", 0.07, 520);
     burst(t.x, t.y, P, 16);
   }
@@ -279,6 +294,8 @@
       rocks = rocks.filter((r) => r.x > cam - viewW);
       if (car && Math.abs(car.x - t.x) < 100 && Math.abs(car.y - t.y) < 48) return crash("roadster");
 
+      const end = BODIES.at(-1);
+      if (end.sun && t.x > end.x - end.r * 0.86) { burst(t.x, t.y, "#ffd76a", 30); burst(t.x, t.y, "#ff8a1e", 22); shake = 0.5; tone(300, 0.9, "sawtooth", 0.1, 40); return finish("sun"); }
       while (passed < BODIES.length && t.x > BODIES[passed].x) {
         const b = BODIES[passed++];
         toast("Passed " + b.name, b.line);
@@ -322,19 +339,20 @@
   function finish(reason) {
     mode = "done"; why = reason; document.body.classList.remove("fly");
     if (trial) return;
-    const d = au(t.x), record = d > best;
+    const d = au(t.x), record = !sunward && d > best;
     if (record) { best = d; localStorage.setItem("moonfling.best", String(d)); }
     const p = $("panel"); p.className = "end"; $("toast").classList.remove("on");
-    p.querySelector("h1").textContent = fmt(d) + " AU";
-    const where = furthest() ? "past " + furthest() : "short of the Moon";
-    $("how").textContent = (reason === "asteroid" ? `Hit an asteroid ${where}` : reason === "roadster" ? `Rear-ended a red roadster ${where}. It has been out here since 2018` : furthest() ? `Ran out of speed ${where}` : "You did not reach the Moon")
-      + (hits ? `, off ${hits} coin${hits === 1 ? "" : "s"}.` : ".") + (record && hits ? " A new best." : "");
+    p.querySelector("h1").textContent = reason === "sun" ? "Too close to the Sun" : fmt(d) + " AU";
+    const first = BODIES[0].name, where = furthest() ? "past " + furthest() : "short of " + first;
+    const reach = reason === "sun" ? "into the Sun" : where;
+    $("how").textContent = (reason === "sun" ? `You flung it ${fmt(d)} AU the wrong way` : reason === "asteroid" ? `Hit an asteroid ${where}` : reason === "roadster" ? `Rear-ended a red roadster ${where}. It has been out here since 2018` : furthest() ? `Ran out of speed ${where}` : "You did not reach " + first)
+      + (hits ? `, off ${hits} coin${hits === 1 ? "" : "s"}.` : ".") + (record && hits ? " A new best." : "") + (reason === "sun" ? " Go the other way." : "");
     $("row").innerHTML = '<button class="go" id="again">Fling again</button><a class="btn alt" id="tweet" target="_blank" rel="noopener">Share on X</a><button class="alt" id="pic">Copy image</button><button class="alt" id="share">Copy text</button>';
-    $("next").textContent = passed < BODIES.length ? `Next: ${BODIES[passed].name}, ${fmt(BODIES[passed].au)} AU out` : "Nothing left to pass. Voyager 1 is behind you.";
-    $("again").onclick = reset;
-    const text = `I flung the MoonPay logo ${fmt(d)} AU${furthest() ? ", past " + furthest() : ""}. Beat that: ${location.host} @moonpay @imagooddev`;
+    $("next").textContent = reason === "sun" ? "Next: the on-ramp." : passed < BODIES.length ? `Next: ${BODIES[passed].name}, ${fmt(BODIES[passed].au)} AU out` : "Nothing left to pass. Voyager 1 is behind you.";
+    $("again").onclick = again;
+    const text = `I flung the MoonPay logo ${fmt(d)} AU${sunward ? " the wrong way" : ""}${reason === "sun" ? ", straight into the Sun" : furthest() ? ", past " + furthest() : ""}. Beat that: ${location.host} @moonpay @imagooddev`;
     // The score as a picture: shown here, and what the buttons copy or share.
-    const pic = card(d, t.x, passed, hits);
+    const pic = card(d, t.x, reason === "sun" ? BODIES.length : passed, hits, reach);
     let shot = null; pic.toBlob((b) => (shot = b), "image/png");
     const img = new Image(); img.alt = `Score card: ${fmt(d)} AU`; img.src = pic.toDataURL("image/png");
     $("route").innerHTML = ""; $("route").append(img);
@@ -363,7 +381,7 @@
     g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
   }
   function mark(x, y, rot, s = 1) {
-    g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(sunward ? -s : s, s);
     g.shadowColor = P; g.shadowBlur = 26;
     g.fillStyle = P; g.beginPath(); g.roundRect(-24, -24, 48, 48, 12); g.fill();
     g.shadowBlur = 0; g.fillStyle = "#fff";
@@ -372,7 +390,7 @@
     g.restore();
   }
   /** The score as a 16:9 picture. */
-  function card(d, x, got, coinsHit) {
+  function card(d, x, got, coinsHit, reach) {
     const cw = 1200, ch = 675, el = document.createElement("canvas"); el.width = cw; el.height = ch;
     const c = el.getContext("2d");
     c.fillStyle = "#000"; c.fillRect(0, 0, cw, ch);
@@ -399,7 +417,7 @@
     c.font = "700 178px system-ui, sans-serif"; c.fillText(fmt(d) + " AU", 56, 340);
     try { c.letterSpacing = "0px"; } catch {}
     c.fillStyle = "#d9ccff"; c.font = "500 36px system-ui, sans-serif";
-    c.fillText("Flung the MoonPay logo " + (got ? "past " + BODIES[got - 1].name : "short of the Moon") + (coinsHit ? `, off ${coinsHit} coin${coinsHit === 1 ? "" : "s"}.` : "."), 64, 400);
+    c.fillText("Flung the MoonPay logo " + reach + (coinsHit ? `, off ${coinsHit} coin${coinsHit === 1 ? "" : "s"}.` : "."), 64, 400);
     // The way out: Earth, then every stop, lit as far as this flight got.
     const stops = [{ x: 0, name: "Earth", c: ["#2f7fe6"] }, ...BODIES], x0 = 96, x1 = 1104, ry = 508;
     const at = (i) => x0 + ((x1 - x0) * i) / (stops.length - 1);
@@ -527,6 +545,53 @@
       c.bezierCurveTo(-h * 1.5, h * 0.05, -h * 0.75, -h * 0.95, 0, -h * 0.3); c.bezierCurveTo(h * 0.75, -h * 0.95, h * 1.5, h * 0.05, 0, h * 0.95); c.fill(); c.restore();
     },
   };
+  PAINT.Venus = (c, r) => {
+    c.fillStyle = "#e9d19a"; c.fillRect(-r, -r, r * 2, r * 2);
+    [[-1.05, -0.7, "#cfa968"], [-0.45, -0.2, "#f4e4b8"], [0.05, 0.3, "#d9b676"], [0.55, 0.8, "#f1dca8"], [0.85, 1.05, "#c79f60"]].forEach(([a, b, col], i) => belt(c, r, a, b, col, 7, 0.45, i * 1.3));
+    // Cloud swept into chevrons by the wind.
+    c.lineCap = "round";
+    for (let i = 0; i < 7; i++) { const y = (-0.75 + i * 0.25) * r; c.strokeStyle = i % 2 ? "rgba(255,248,224,0.5)" : "rgba(170,120,60,0.35)"; c.lineWidth = 3 + (i % 3) * 2; c.beginPath(); c.moveTo(-r, y - 0.2 * r); c.quadraticCurveTo(0.1 * r, y + 0.16 * r, r, y - 0.26 * r); c.stroke(); }
+  };
+  PAINT.Mercury = (c, r) => {
+    c.fillStyle = "#a89e97"; c.fillRect(-r, -r, r * 2, r * 2);
+    c.fillStyle = "rgba(122,112,105,0.9)"; for (const [x, y, a, b, sd] of [[-0.3, -0.3, 0.4, 0.3, 1], [0.35, 0.25, 0.36, 0.3, 2], [-0.4, 0.45, 0.26, 0.2, 3]]) blob(c, x * r, y * r, a * r, b * r, sd * 13, sd);
+    c.fillStyle = "rgba(205,197,190,0.8)"; blob(c, 0.3 * r, -0.45 * r, 0.3 * r, 0.2 * r, 51);
+    for (let i = 0; i < 16; i++) {
+      const a = hash(i + 140) * 6.283, d = Math.sqrt(hash(i + 160)) * 0.88 * r, x = Math.cos(a) * d, y = Math.sin(a) * d, q = 1.8 + hash(i + 180) * 4.2;
+      c.lineWidth = 1.4; c.strokeStyle = "rgba(58,50,46,0.8)"; c.beginPath(); c.arc(x, y, q, 2.4, 5.4); c.stroke();
+      c.strokeStyle = "rgba(255,250,244,0.8)"; c.beginPath(); c.arc(x, y, q, -0.8, 2.2); c.stroke();
+    }
+    c.strokeStyle = "rgba(255,250,244,0.32)"; c.lineWidth = 1.1;
+    for (let i = 0; i < 8; i++) { const a = i * 0.8, l = (0.25 + hash(i + 15) * 0.4) * r; c.beginPath(); c.moveTo(0.2 * r, 0.1 * r); c.lineTo(0.2 * r + Math.cos(a) * l, 0.1 * r + Math.sin(a) * l); c.stroke(); }
+  };
+  /** The Sun fills the lane: there is no way round it. */
+  function sun(b, now) {
+    const { x, y, r } = b;
+    const corona = g.createRadialGradient(x, y, r * 0.9, x, y, r * 1.9);
+    corona.addColorStop(0, "rgba(255,190,70,0.75)"); corona.addColorStop(0.35, "rgba(255,130,30,0.3)"); corona.addColorStop(1, "rgba(255,110,20,0)");
+    g.fillStyle = corona; g.beginPath(); g.arc(x, y, r * 1.9, 0, 6.283); g.fill();
+    // Flares along the edge, slowly breathing.
+    g.fillStyle = "rgba(255,150,50,0.9)";
+    for (let i = 0; i < 14; i++) {
+      const a = Math.PI * (0.6 + i * 0.062), l = r * (0.05 + hash(i + 7) * 0.09) * (1 + 0.3 * Math.sin(now / 600 + i * 2)), w = 0.02 + hash(i + 3) * 0.02, lean = (hash(i + 11) - 0.5) * 0.08;
+      g.beginPath(); g.moveTo(x + Math.cos(a - w) * r * 0.99, y + Math.sin(a - w) * r * 0.99);
+      g.quadraticCurveTo(x + Math.cos(a + lean) * (r + l * 2), y + Math.sin(a + lean) * (r + l * 2), x + Math.cos(a + w) * r * 0.99, y + Math.sin(a + w) * r * 0.99); g.fill();
+    }
+    const disc = g.createRadialGradient(x - r * 0.3, y - r * 0.2, r * 0.1, x, y, r);
+    disc.addColorStop(0, "#fff6c2"); disc.addColorStop(0.5, "#ffd24a"); disc.addColorStop(0.88, "#ffa22a"); disc.addColorStop(1, "#ff7a14");
+    g.fillStyle = disc; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 6.283); g.clip();
+    // The surface seethes: bright cells, and a few dark spots.
+    for (let i = 0; i < 46; i++) {
+      const a = hash(i + 300) * 6.283, d = Math.sqrt(hash(i + 340)) * r * 0.96, k = 0.5 + 0.5 * Math.sin(now / 600 + i);
+      g.fillStyle = `rgba(255,246,190,${0.1 + 0.16 * k})`; blob(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r * (0.05 + hash(i + 9) * 0.07), r * (0.03 + hash(i + 19) * 0.05), i * 3, a);
+    }
+    for (const [dx, dy, q, sd] of [[-0.55, -0.2, 0.05, 1], [-0.42, 0.3, 0.035, 2], [-0.7, 0.12, 0.028, 3]]) {
+      g.fillStyle = "rgba(190,90,20,0.75)"; blob(g, x + dx * r, y + dy * r, q * r * 1.7, q * r * 1.4, sd * 31);
+      g.fillStyle = "#5a2408"; blob(g, x + dx * r, y + dy * r, q * r, q * r * 0.8, sd * 17);
+    }
+    g.restore();
+  }
   const SPR = {};
   function sprite(b) {
     if (SPR[b.name]) return SPR[b.name];
@@ -625,7 +690,7 @@
     const [sx, sy] = rail(0.3);
     g.strokeStyle = "rgba(225,215,255,0.7)"; g.lineWidth = 2.5; g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx, sy - 34); g.stroke();
     g.fillStyle = "#fff"; g.beginPath(); g.roundRect(sx - 47, sy - 62, 94, 30, 8); g.fill();
-    g.fillStyle = "#000"; g.font = "700 16px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("on-ramp", sx, sy - 46); g.textBaseline = "alphabetic";
+    g.fillStyle = "#000"; g.font = "700 16px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; txt(sunward ? "off-ramp" : "on-ramp", sx, sy - 46); g.textBaseline = "alphabetic";
   }
   function rock(r) {
     g.save(); g.translate(r.x, r.y); g.rotate(r.rot);
@@ -641,14 +706,42 @@
   }
   function roadster(c, now) {
     g.save(); g.translate(c.x, c.y); g.rotate(Math.sin(now / 1700) * 0.12 - 0.08); g.scale(1.4, 1.4);
-    g.fillStyle = "#16131c"; g.beginPath(); g.arc(-38, 14, 13, 0, 6.283); g.arc(40, 14, 13, 0, 6.283); g.fill();
-    g.fillStyle = "#8d8a95"; g.beginPath(); g.arc(-38, 14, 5, 0, 6.283); g.arc(40, 14, 5, 0, 6.283); g.fill();
-    g.fillStyle = "#e3262e"; g.beginPath();
-    g.moveTo(-70, 12); g.quadraticCurveTo(-72, -6, -44, -8); g.lineTo(-6, -10); g.lineTo(22, -8); g.quadraticCurveTo(62, -6, 72, 4); g.lineTo(72, 12); g.closePath(); g.fill();
-    g.strokeStyle = "rgba(200,230,255,0.85)"; g.lineWidth = 3; g.beginPath(); g.moveTo(14, -9); g.lineTo(4, -26); g.stroke();
-    g.fillStyle = "#f4f4f6"; g.beginPath(); g.roundRect(-22, -22, 16, 16, 4); g.fill(); // the driver, suited up
-    g.beginPath(); g.arc(-12, -29, 8.5, 0, 6.283); g.fill();
-    g.fillStyle = "#16131c"; g.beginPath(); g.ellipse(-9.5, -29, 4.6, 3.6, 0, 0, 6.283); g.fill();
+    g.lineCap = "round"; g.lineJoin = "round";
+    // Wheels: tyre, rim, spokes.
+    for (const wx of [-38, 40]) {
+      g.fillStyle = "#0f0d14"; g.beginPath(); g.arc(wx, 14, 13, 0, 6.283); g.fill();
+      g.fillStyle = "#c3c6d0"; g.beginPath(); g.arc(wx, 14, 8, 0, 6.283); g.fill();
+      g.strokeStyle = "#5b5e6a"; g.lineWidth = 1.6; g.beginPath();
+      for (let i = 0; i < 5; i++) { const a = i * 1.2566 + 0.3; g.moveTo(wx, 14); g.lineTo(wx + Math.cos(a) * 7.5, 14 + Math.sin(a) * 7.5); }
+      g.stroke();
+      g.fillStyle = "#2a2833"; g.beginPath(); g.arc(wx, 14, 2.6, 0, 6.283); g.fill();
+    }
+    // The seat, and the driver in his white suit: one hand on the wheel, one arm on the door.
+    g.fillStyle = "#17141d"; g.beginPath(); g.roundRect(-36, -25, 9, 20, 4); g.fill();
+    g.fillStyle = "#f1f1f4"; g.beginPath(); g.roundRect(-27, -21, 17, 18, 6); g.fill();
+    g.fillStyle = "#1f1d27"; g.fillRect(-22, -19, 2.6, 14); g.fillRect(-16.5, -19, 2.6, 14);
+    g.fillStyle = "#9a9ca8"; g.beginPath(); g.ellipse(-17, -21.5, 6.5, 2.4, 0, 0, 6.283); g.fill();
+    g.fillStyle = "#f6f6f8"; g.beginPath(); g.arc(-17, -30, 8.6, 0, 6.283); g.fill();
+    g.fillStyle = "#12101a"; g.beginPath(); g.ellipse(-13.6, -30, 5.4, 5, 0, 0, 6.283); g.fill();
+    g.strokeStyle = "rgba(190,225,255,0.85)"; g.lineWidth = 1.3; g.beginPath(); g.arc(-13.6, -30, 3.6, -1.9, -0.7); g.stroke();
+    g.strokeStyle = "#f1f1f4"; g.lineWidth = 4.6; g.beginPath(); g.moveTo(-12, -16); g.lineTo(-3, -12); g.lineTo(2, -15); g.stroke();
+    // The body: a low red wedge, lit along the shoulder, cut away round the wheels.
+    const paintwork = g.createLinearGradient(0, -12, 0, 14);
+    paintwork.addColorStop(0, "#ff6a55"); paintwork.addColorStop(0.35, "#e8262e"); paintwork.addColorStop(1, "#7f0d15");
+    g.fillStyle = paintwork; g.beginPath();
+    g.moveTo(-73, 9); g.quadraticCurveTo(-75, -5, -60, -8); g.lineTo(-30, -10); g.quadraticCurveTo(-10, -4, 8, -10); g.lineTo(30, -9);
+    g.quadraticCurveTo(62, -7, 75, 3); g.quadraticCurveTo(77, 9, 72, 12);
+    g.lineTo(55, 14); g.arc(40, 14, 15, 0, Math.PI, true); g.lineTo(-23, 14); g.arc(-38, 14, 15, 0, Math.PI, true); g.lineTo(-70, 13); g.closePath(); g.fill();
+    g.strokeStyle = "rgba(255,214,204,0.75)"; g.lineWidth = 1.4; g.beginPath(); g.moveTo(-64, -5.5); g.lineTo(-32, -7.5); g.moveTo(12, -7.5); g.quadraticCurveTo(48, -6.5, 68, 0.5); g.stroke();
+    g.strokeStyle = "rgba(70,6,10,0.75)"; g.lineWidth = 1.1; g.beginPath(); g.moveTo(-29, -8.5); g.quadraticCurveTo(-31, 4, -24, 12); g.moveTo(9, -8.5); g.quadraticCurveTo(12, 3, 7, 13); g.moveTo(-22, 1); g.lineTo(-15, 1); g.stroke();
+    g.fillStyle = "#fff2c2"; g.beginPath(); g.ellipse(68, 3.5, 4.2, 1.9, 0.5, 0, 6.283); g.fill();
+    g.fillStyle = "#ffb0a6"; g.beginPath(); g.ellipse(-72, 2, 1.6, 3.2, 0, 0, 6.283); g.fill();
+    // His arm over the door, the windscreen in its black frame, and the mirror.
+    g.strokeStyle = "#f1f1f4"; g.lineWidth = 4.6; g.beginPath(); g.moveTo(-23, -15); g.lineTo(-17, -9); g.lineTo(-7, -9.5); g.stroke();
+    g.fillStyle = "#23212c"; g.beginPath(); g.arc(-6, -9.6, 2.5, 0, 6.283); g.fill();
+    g.fillStyle = "rgba(170,215,255,0.2)"; g.beginPath(); g.moveTo(11, -10); g.lineTo(0, -28); g.lineTo(-2, -10); g.closePath(); g.fill();
+    g.strokeStyle = "#15131b"; g.lineWidth = 2.8; g.beginPath(); g.moveTo(12, -10); g.lineTo(0, -28); g.stroke();
+    g.fillStyle = "#15131b"; g.beginPath(); g.ellipse(13.5, -13, 3.4, 2, -0.3, 0, 6.283); g.fill();
     g.restore();
   }
   function draw(now) {
@@ -663,18 +756,20 @@
       if (x * S > W + 4 || y * S > H + 4) continue;
       g.globalAlpha = 0.35 + s.z * 1.6; g.fillStyle = "#fff";
       const len = mode === "fly" ? Math.min(40, (t.vx * s.z) / 22) : 0;
-      g.fillRect(x * S, y * S, Math.max(s.r, len * S), s.r);
+      g.fillRect(sunward ? W - x * S : x * S, y * S, Math.max(s.r, len * S), s.r);
     }
     g.globalAlpha = 1;
 
     const sx = shake ? Math.sin(now / 13) * shake * 22 : 0;
     g.save();
     g.scale(S, S);
+    if (sunward) { g.translate(viewW, 0); g.scale(-1, 1); } // the same world, seen the other way round
     g.translate(anchor() - cam + sx, top0());
     const left = cam - anchor(), right = left + viewW;
 
     for (const b of BODIES) {
       if (b.x < left - 500 || b.x > right + 500) continue;
+      if (b.sun) { sun(b, now); continue; }
       if (b.probe) {
         g.save(); g.translate(b.x, b.y); g.rotate(-0.4); g.strokeStyle = "#cfd3da"; g.fillStyle = "#cfd3da"; g.lineWidth = 3;
         g.beginPath(); g.arc(0, 0, 22, Math.PI, 0); g.fill(); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 46); g.moveTo(-60, 14); g.lineTo(60, 14); g.stroke();
@@ -683,9 +778,13 @@
         const sp = sprite(b); g.drawImage(sp.el, b.x - sp.half, b.y - sp.half, sp.half * 2, sp.half * 2);
       }
       g.fillStyle = "rgba(255,255,255,0.75)"; g.font = "600 20px system-ui"; g.textAlign = "center";
-      g.fillText(b.name[0].toUpperCase() + b.name.slice(1), b.x, b.y + (b.y > 320 ? -(b.r + 24) : b.r + 40) + (b.probe ? 70 : 0));
+      txt(b.name[0].toUpperCase() + b.name.slice(1), b.x, b.y + (b.y > 320 ? -(b.r + 24) : b.r + 40) + (b.probe ? 70 : 0));
     }
-    if (left < 700) { earth(now); ramp(now); }
+    if (left < 700) {
+      // Earth keeps its own way round, so the continents are not mirrored.
+      if (sunward) { g.save(); g.translate(EARTH.x * 2, 0); g.scale(-1, 1); earth(now); g.restore(); } else earth(now);
+      ramp(now);
+    }
 
     // On a tall phone the lane's edges are drawn, so a bounce off one is no surprise.
     if (mode !== "aim" && top0() > ext() + 20) {
@@ -699,7 +798,7 @@
       g.shadowColor = c.type.c; g.shadowBlur = 22; g.fillStyle = c.type.c;
       g.beginPath(); g.arc(c.x, y, 26, 0, 6.283); g.fill(); g.shadowBlur = 0;
       g.fillStyle = c.type.ink || "#fff"; g.font = c.type.sym.length > 1 ? "700 17px system-ui" : "700 28px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
-      g.fillText(c.type.sym, c.x, y + 2); g.textBaseline = "alphabetic";
+      txt(c.type.sym, c.x, y + 2); g.textBaseline = "alphabetic";
     }
     for (const r of rocks) rock(r);
     if (car && car.x > left - 200 && car.x < right + 200) roadster(car, now);
@@ -720,7 +819,7 @@
     }
     for (const p of parts) {
       g.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
-      if (p.text) { g.fillStyle = p.c; g.font = "700 22px system-ui"; g.textAlign = "center"; const half = g.measureText(p.text).width / 2 + 12; g.fillText(p.text, Math.max(left + half, Math.min(right - half, p.x)), p.y); }
+      if (p.text) { g.fillStyle = p.c; g.font = "700 22px system-ui"; g.textAlign = "center"; const half = g.measureText(p.text).width / 2 + 12; txt(p.text, Math.max(left + half, Math.min(right - half, p.x)), p.y); }
       else { g.fillStyle = p.c; g.fillRect(p.x - 4, p.y - 4, 8, 8); }
     }
     g.globalAlpha = 1;
@@ -738,7 +837,7 @@
       for (let k = 1; k <= 12; k++) { const s = k * 0.05; g.lineTo(START.x + sp * v.ux * s, START.y + sp * v.uy * s + 0.5 * T.fall * s * s); }
       g.stroke(); g.setLineDash([]);
       g.fillStyle = "#fff"; g.font = "700 18px system-ui"; g.textAlign = "center";
-      g.fillText(Math.round((v.len / MAX_PULL) * 100) + "%", tx, ty - 44);
+      txt(Math.round((v.len / MAX_PULL) * 100) + "%", tx, ty - 44);
     } else if (mode === "aim") {
       ty += Math.sin(now / 500) * 3;
       // Where to pull, shown as a ring sliding back.
@@ -749,7 +848,7 @@
     if (mode !== "done" || why === "slow") mark(tx, ty, mode === "aim" ? -0.26 : t.rot);
     if (mode === "fly" && !flaps && clock > 0.5) {
       g.globalAlpha = 0.6 + 0.4 * Math.sin(now / 160); g.fillStyle = "#fff"; g.font = "700 20px system-ui"; g.textAlign = "center";
-      g.fillText(matchMedia("(pointer: coarse)").matches ? "Tap to boost up" : "Click or press space to boost up", t.x + 30, t.y - 52); g.globalAlpha = 1;
+      txt(matchMedia("(pointer: coarse)").matches ? "Tap to boost up" : "Click or press space to boost up", t.x + 30, t.y - 52); g.globalAlpha = 1;
     }
     g.restore();
   }
@@ -768,7 +867,7 @@
     launch: (p = 1) => launch({ len: MAX_PULL * p, ux: 0.95, uy: -0.3 }), flap, pilot: (skill) => (auto = skill), look: (x) => { t.x = x; t.vx = 60; t.y = 320; t.vy = 0; },
     /** A whole flight at once, for setting the difficulty. */
     sim(power, skill, seed) {
-      trial = true; reset(); launch({ len: MAX_PULL * power, ux: 0.95, uy: -0.3 }); rs = seed; r2 = seed + 5; car.y = 150 + rnd() * 340; aim = null; tick = 0; auto = skill; let n = 0;
+      trial = true; reset(); launch({ len: MAX_PULL * power, ux: 0.95, uy: -0.3 }); rs = seed; r2 = seed + 5; if (car) car.y = 150 + rnd() * 340; aim = null; tick = 0; auto = skill; let n = 0;
       while (mode === "fly" && n++ < 60 * 600) { cam = t.x; step(1 / 60); }
       const out = { x: Math.round(t.x), passed, hits, flaps, why, secs: Math.round(clock) };
       auto = 0; trial = false; reset(); return out;
