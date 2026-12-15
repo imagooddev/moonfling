@@ -1,0 +1,11 @@
+# Moonfling
+
+Fling the logo off the on-ramp, steer into coins for a boost, and see how far across the solar system it gets: the Moon, Mars, Jupiter and on to Voyager 1.
+
+A fan-made toy for MoonPay's prompt competition. Not affiliated with MoonPay.
+
+- `web/index.html` is the whole game: one canvas, no packages, no requests to anywhere else.
+- `server.ts` serves that page and its share picture, and nothing else.
+- Distances are each body's mean distance from the Sun less Earth's 1 AU; the Moon is 384,400 km.
+
+Run it with `npm start` (Node 24) and open `http://localhost:8080`. `npm test` checks the server.

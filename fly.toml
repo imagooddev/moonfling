@@ -1,0 +1,15 @@
+# One page and its share picture. Nothing is kept, so the machine stops when
+# nobody is visiting and starts again on the next request.
+app = "moonfling"
+primary_region = "ams"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0

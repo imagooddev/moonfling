@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+<title>Moonfling: how far can you fling it?</title>
+<meta name="description" content="Fling the logo off the on-ramp, bounce off coins and see how far across the solar system you get. A fan-made toy." />
+<meta property="og:title" content="Moonfling" />
+<meta property="og:description" content="Fling it off the on-ramp, bounce off coins, see how far across the solar system you get." />
+<meta property="og:image" content="/*ORIGIN*//og.jpg" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="theme-color" content="#000000" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%237d00ff'/%3E%3Ccircle cx='19.5' cy='29' r='11.5' fill='%23fff'/%3E%3Ccircle cx='34' cy='14' r='4.7' fill='%23fff'/%3E%3C/svg%3E" />
+<style>
+  :root { --p: #7d00ff; --ink: #fff; --soft: #8d8a95; }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #000; color: var(--ink); overflow: hidden; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+  body.fly canvas { cursor: ns-resize; }
+  .hud { position: fixed; top: max(14px, env(safe-area-inset-top)); left: 18px; right: 18px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .hud .big { font-size: clamp(30px, 6vw, 46px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  .hud .sub { font-size: 14px; color: var(--soft); margin-top: 6px; }
+  .hud .r { text-align: right; }
+  #clock { position: fixed; left: 18px; bottom: max(58px, calc(env(safe-area-inset-bottom) + 50px)); font-size: 14px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; pointer-events: none; }
+  #toast { position: fixed; left: 50%; top: 24%; transform: translate(-50%, 0); width: min(88vw, 560px); text-align: center; pointer-events: none; opacity: 0; }
+  #toast.on { animation: toast 3.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+  #toast b { display: block; font-size: clamp(26px, 5.4vw, 40px); font-weight: 700; letter-spacing: -0.03em; }
+  #toast span { display: block; font-size: clamp(15px, 3.4vw, 18px); color: #d9ccff; margin-top: 8px; text-wrap: balance; }
+  @keyframes toast { 0% { opacity: 0; transform: translate(-50%, 14px); } 10%, 78% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -8px); } }
+  #panel { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; pointer-events: none; }
+  #panel > div { text-align: center; max-width: 520px; }
+  #panel h1 { font-size: clamp(40px, 10vw, 76px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.98; text-wrap: balance; }
+  #panel p { font-size: clamp(16px, 3.8vw, 19px); line-height: 1.4; color: #cfc8dd; margin-top: 14px; text-wrap: balance; }
+  #panel .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
+  button { font: inherit; font-size: 17px; font-weight: 600; border: 0; border-radius: 999px; padding: 14px 24px; cursor: pointer; pointer-events: auto; transition: transform 0.12s, background 0.15s; }
+  button:active { transform: scale(0.96); }
+  .go { background: var(--ink); color: #000; }
+  .alt { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
+  .alt:hover { background: rgba(255, 255, 255, 0.2); }
+  #panel.start { align-items: start; padding-top: 16vh; }
+  #panel.start h1 { font-size: clamp(34px, 8vw, 60px); }
+  #panel.hide { display: none; }
+  #panel.end { background: rgba(0, 0, 0, 0.66); animation: fade 0.35s both; }
+  @keyframes fade { from { opacity: 0; } }
+  #foot { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); text-align: center; font-size: 12px; color: #6d6a75; pointer-events: none; padding: 0 16px; }
+  #mute { position: fixed; right: 14px; bottom: max(50px, calc(env(safe-area-inset-bottom) + 42px)); background: rgba(255, 255, 255, 0.1); color: var(--soft); font-size: 13px; padding: 8px 14px; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Moonfling game"></canvas>
+<div class="hud">
+  <div><div class="big" id="dist">0.00 AU</div><div class="sub" id="where">On the on-ramp</div></div>
+  <div class="r"><div class="big" id="speed" style="font-size:clamp(20px,4vw,28px)"></div><div class="sub" id="best"></div></div>
+</div>
+<div id="clock">9:41</div>
+<div id="toast"><b></b><span></span></div>
+<div id="panel" class="start"><div>
+  <h1>How far can you fling it?</h1>
+  <p id="how">Drag back and let go. Then steer up and down into coins for a boost.</p>
+  <div class="row" id="row"></div>
+</div></div>
+<button id="mute" class="alt" aria-pressed="false">Sound on</button>
+<div id="foot">A fan-made toy for MoonPay's prompt competition. Not affiliated with MoonPay.</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cv = $("c"), g = cv.getContext("2d");
+  const P = "#7d00ff";
+  const WH = 640; // the world is this tall; the screen scales to it
+  let W = 0, H = 0, S = 1, dpr = 1, viewW = 900;
+  function size() {
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = innerWidth; H = innerHeight;
+    S = H / WH;
+    if (W / S < 600) S = W / 600; // a tall phone still sees far enough ahead
+    viewW = W / S;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  }
+  addEventListener("resize", size); size();
+  const viewH = () => H / S;
+  const top0 = () => (viewH() - WH) / 2; // world y of 0, in view units
+  const anchor = () => viewW * (W < H ? 0.2 : 0.28); // where the logo sits across the screen
+
+  // The way out, in the game's own units, and how far that really is.
+  // AU figures are each orbit's mean distance from the Sun less Earth's 1 AU.
+  const BODIES = [
+    { x: 2000, name: "the Moon", au: 0.00257, r: 60, c: ["#e9e6f2", "#8f8aa3"], y: 190, line: "To the moon, as promised." },
+    { x: 6000, name: "Mars", au: 0.52, r: 92, c: ["#ff8a5c", "#8c2f1b"], y: 470, line: "180+ countries on Earth. None here, so far." },
+    { x: 13000, name: "Jupiter", au: 4.2, r: 230, c: ["#f2c9a0", "#a8683f"], y: 150, bands: 1, line: "170+ ways to pay. Jupiter takes none of them." },
+    { x: 21000, name: "Saturn", au: 8.58, r: 170, c: ["#f1dca4", "#b39650"], y: 480, ring: 1, line: "Saturn has rings. You have ramps." },
+    { x: 31000, name: "Uranus", au: 18.2, r: 120, c: ["#b8f1f0", "#4aa3b5"], y: 170, line: "35M+ verified accounts, all a long way behind you." },
+    { x: 43000, name: "Neptune", au: 29.1, r: 116, c: ["#6f8dff", "#2337a8"], y: 460, line: "$50B+ processed back home. One logo out here." },
+    { x: 56000, name: "Pluto", au: 38.5, r: 40, c: ["#e7d3c2", "#8d7565"], y: 200, line: "Licences held: Pluto 0, MoonPay 50+." },
+    { x: 75000, name: "Voyager 1", au: 170, r: 0, y: 300, probe: 1, line: "It left in 1977 with a gold record and no wallet." },
+  ];
+  function au(x) {
+    let px = 0, pa = 0;
+    for (const b of BODIES) { if (x <= b.x) return pa + ((x - px) / (b.x - px)) * (b.au - pa); px = b.x; pa = b.au; }
+    const a = BODIES.at(-2), z = BODIES.at(-1);
+    return z.au + ((x - z.x) * (z.au - a.au)) / (z.x - a.x);
+  }
+  const fmt = (a) => (a < 0.01 ? a.toFixed(4) : a < 10 ? a.toFixed(2) : a.toFixed(1));
+
+  const COINS = [
+    { k: "USDC", sym: "$", c: "#2775ca", boost: 190, w: 0.36 },
+    { k: "SOL", sym: "S", c: "#14f195", ink: "#000", boost: 300, w: 0.25 },
+    { k: "ETH", sym: "Ξ", c: "#627eea", boost: 390, w: 0.22 },
+    { k: "BTC", sym: "₿", c: "#f7931a", boost: 540, w: 0.13 },
+    // The coffee from the card demo on their site: tapped, approved, $4.80.
+    { k: "Coffee", sym: "4.80", c: "#fff", ink: "#000", boost: 150, w: 0.04, say: "Coffee Lab, $4.80. Approved." },
+  ];
+  const MAX_PULL = 170, MAX_V = 920;
+  const T = { cap: 2700, drag: 0.2, grow: 15000 };
+
+  let mode = "aim", t = { x: 0, y: 400, vx: 0, vy: 0, rot: 0 }, cam = 0, coins = [], nextCoin = 700, parts = [], trail = [];
+  let passed = 0, streak = 0, lastHit = -9, clock = 0, hits = 0, shake = 0;
+  let drag = null, ptr = null, keyY = 0, trial = false;
+  let best = Number(localStorage.getItem("moonfling.best") || 0);
+  let rs = 7;
+  const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
+  const START = { x: 0, y: 400 };
+
+  function reset() {
+    mode = "aim"; t = { x: START.x, y: START.y, vx: 0, vy: 0, rot: 0 }; cam = 0; coins = []; nextCoin = 700; parts = []; trail = [];
+    passed = 0; streak = 0; lastHit = -9; clock = 0; hits = 0; drag = null;
+    rs = (Date.now() % 2147483646) + 1;
+    document.body.classList.remove("fly");
+    const p = $("panel"); p.className = "start";
+    p.querySelector("h1").textContent = "How far can you fling it?";
+    $("how").textContent = "Drag back and let go. Then steer up and down into coins for a boost.";
+    $("row").innerHTML = "";
+    hud();
+  }
+
+  // Sound: a few tones, made here.
+  let ac = null, sound = localStorage.getItem("moonfling.sound") !== "off";
+  function tone(f, d, type = "sine", v = 0.08, to = f) {
+    if (!sound) return;
+    try {
+      ac ||= new (window.AudioContext || window.webkitAudioContext)();
+      const o = ac.createOscillator(), a = ac.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, ac.currentTime); o.frequency.exponentialRampToValueAtTime(to, ac.currentTime + d);
+      a.gain.setValueAtTime(v, ac.currentTime); a.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + d);
+      o.connect(a).connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+    } catch {}
+  }
+  const mute = $("mute");
+  const showMute = () => { mute.textContent = sound ? "Sound on" : "Sound off"; mute.setAttribute("aria-pressed", String(!sound)); };
+  mute.onclick = () => { sound = !sound; localStorage.setItem("moonfling.sound", sound ? "on" : "off"); showMute(); };
+  showMute();
+
+  function toast(title, line) {
+    const el = $("toast");
+    el.querySelector("b").textContent = title; el.querySelector("span").textContent = line;
+    el.classList.remove("on"); el.offsetWidth; el.classList.add("on");
+  }
+  const furthest = () => (passed ? BODIES[passed - 1].name : null);
+  function hud() {
+    $("dist").textContent = fmt(au(Math.max(0, t.x))) + " AU";
+    $("where").textContent = mode === "aim" ? "On the on-ramp" : furthest() ? "Past " + furthest() : "Leaving Earth";
+    $("speed").textContent = mode === "fly" && streak > 1 && clock - lastHit < 2.4 ? "x" + streak + " streak" : "";
+    $("best").textContent = best ? "Best " + fmt(best) + " AU" : "";
+    // The clock starts where every demo phone does.
+    const s = 41 * 60 + 9 * 3600 + Math.floor(clock);
+    $("clock").textContent = Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + (mode === "aim" ? "" : ":" + String(s % 60).padStart(2, "0"));
+  }
+
+  const toWorld = (e) => ({ x: e.clientX / S + cam - anchor(), y: e.clientY / S - top0() });
+  cv.addEventListener("pointerdown", (e) => {
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    ptr = toWorld(e);
+    if (mode === "aim") drag = { from: ptr, to: ptr };
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!ptr && mode !== "fly") return;
+    if (e.buttons || e.pointerType === "touch") ptr = toWorld(e);
+    if (drag) drag.to = toWorld(e);
+  });
+  const up = () => {
+    if (drag) { const v = pull(); drag = null; if (v.len > 14) launch(v); }
+    ptr = null;
+  };
+  cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up);
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "Enter") { e.preventDefault(); if (mode === "aim") launch({ len: MAX_PULL * 0.9, ux: 0.94, uy: -0.34 }); else if (mode === "done") reset(); }
+    if (e.code === "ArrowUp") keyY = -1; if (e.code === "ArrowDown") keyY = 1;
+  });
+  addEventListener("keyup", (e) => { if (e.code === "ArrowUp" || e.code === "ArrowDown") keyY = 0; });
+
+  /** The pull as a launch: how hard, and which way (always outward). */
+  function pull() {
+    let dx = drag.from.x - drag.to.x, dy = drag.from.y - drag.to.y;
+    const len = Math.min(MAX_PULL, Math.hypot(dx, dy));
+    let a = Math.atan2(dy, Math.abs(dx) < 1 && Math.abs(dy) < 1 ? 1 : dx);
+    if (dx < 0) a = dy < 0 ? -1 : 1; // a pull the wrong way still goes out
+    a = Math.max(-0.95, Math.min(0.95, a));
+    return { len, ux: Math.cos(a), uy: Math.sin(a) };
+  }
+  function launch(v) {
+    const sp = (v.len / MAX_PULL) * MAX_V;
+    t.vx = sp * v.ux; t.vy = sp * v.uy;
+    mode = "fly"; document.body.classList.add("fly"); $("panel").className = "hide";
+    tone(120, 0.35, "sawtooth", 0.07, 520);
+    burst(t.x, t.y, P, 16);
+  }
+  function burst(x, y, c, n) { for (let i = 0; i < n; i++) { const a = rnd() * 6.283, s = 60 + rnd() * 260; parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.5 + rnd() * 0.5, c }); } }
+
+  function step(dt) {
+    if (mode === "fly") {
+      clock += dt;
+      t.vx *= Math.exp(-T.drag * dt); t.vy *= Math.exp(-1.3 * dt);
+      const ty = ptr ? ptr.y : keyY ? t.y + keyY * 200 : null;
+      if (ty !== null) t.vy += Math.max(-1500, Math.min(1500, (ty - t.y) * 9)) * dt;
+      t.x += t.vx * dt; t.y += t.vy * dt;
+      const lo = 34 - top0(), hi = WH - 34 + top0();
+      if (t.y < lo) { t.y = lo; t.vy = Math.abs(t.vy) * 0.5; }
+      if (t.y > hi) { t.y = hi; t.vy = -Math.abs(t.vy) * 0.5; }
+      t.rot += (t.vx / 520) * dt;
+      trail.push({ x: t.x, y: t.y }); if (trail.length > 26) trail.shift();
+
+      const ahead = cam + viewW * 1.4;
+      while (nextCoin < ahead) {
+        let r = rnd(), type = COINS[0];
+        for (const c of COINS) { if (r < c.w) { type = c; break; } r -= c.w; }
+        coins.push({ x: nextCoin, y: 70 + rnd() * (WH - 140), type, ph: rnd() * 6.283 });
+        nextCoin += (360 + rnd() * 400) * (1 + nextCoin / T.grow);
+      }
+      for (const c of coins) {
+        if (c.hit) continue;
+        if (Math.hypot(c.x - t.x, c.y - t.y) < 60) {
+          c.hit = 1; hits++;
+          streak = clock - lastHit < 2.4 ? streak + 1 : 1; lastHit = clock;
+          t.vx = Math.min(T.cap, t.vx + c.type.boost * (1 + Math.min(4, streak - 1) * 0.12));
+          burst(c.x, c.y, c.type.c, 14); shake = 0.18;
+          tone(520 + streak * 70, 0.16, "triangle", 0.09, 900 + streak * 90);
+          parts.push({ x: c.x, y: c.y - 30, vx: 0, vy: -60, life: 0.9, text: c.type.say || "+" + c.type.k + (streak > 1 ? "  x" + streak : ""), c: "#fff" });
+        }
+      }
+      coins = coins.filter((c) => c.x > cam - viewW);
+
+      while (passed < BODIES.length && t.x > BODIES[passed].x) {
+        const b = BODIES[passed++];
+        toast("Passed " + b.name, b.line);
+        tone(330, 0.5, "sine", 0.07, 660);
+      }
+      if (t.vx < 46) finish();
+    }
+    for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
+    parts = parts.filter((p) => p.life > 0);
+    shake = Math.max(0, shake - dt);
+    cam += (t.x - cam) * Math.min(1, dt * 12);
+    hud();
+  }
+
+  function finish() {
+    mode = "done"; document.body.classList.remove("fly");
+    const d = au(t.x), record = d > best && !trial;
+    if (record) { best = d; localStorage.setItem("moonfling.best", String(d)); }
+    const p = $("panel"); p.className = "end"; $("toast").classList.remove("on");
+    p.querySelector("h1").textContent = fmt(d) + " AU";
+    const where = furthest() ? "You made it past " + furthest() : "You did not reach the Moon";
+    $("how").textContent = where + (hits ? `, off ${hits} coin${hits === 1 ? "" : "s"}.` : ".") + (record && hits ? " A new best." : "");
+    $("row").innerHTML = '<button class="go" id="again">Fling again</button><button class="alt" id="share">Copy score</button>';
+    $("again").onclick = reset;
+    $("share").onclick = async () => {
+      const text = `I flung the MoonPay logo ${fmt(d)} AU${furthest() ? ", past " + furthest() : ""}. Beat that: ${location.host} @moonpay`;
+      try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; } catch { $("share").textContent = text; }
+    };
+    tone(440, 0.6, "sine", 0.06, 220);
+    hud();
+  }
+
+  // Drawing
+  const STARS = Array.from({ length: 150 }, (_, i) => ({ x: (i * 7919) % 2000, y: (i * 104729) % 1200, z: 0.04 + ((i * 31) % 10) / 34, r: 0.5 + ((i * 17) % 10) / 9 }));
+  function ball(x, y, r, c) {
+    const gr = g.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r);
+    gr.addColorStop(0, c[0]); gr.addColorStop(1, c[1]);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill();
+  }
+  function mark(x, y, rot, s = 1) {
+    g.save(); g.translate(x, y); g.rotate(rot); g.scale(s, s);
+    g.shadowColor = P; g.shadowBlur = 26;
+    g.fillStyle = P; g.beginPath(); g.roundRect(-24, -24, 48, 48, 12); g.fill();
+    g.shadowBlur = 0; g.fillStyle = "#fff";
+    g.beginPath(); g.arc(-4.5, 5, 11.5, 0, 6.283); g.fill();
+    g.beginPath(); g.arc(10, -10, 4.7, 0, 6.283); g.fill();
+    g.restore();
+  }
+  function draw(now) {
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    // The glow along the bottom, as on the hero of the site this is a nod to.
+    const glow = g.createRadialGradient(W / 2, H * 1.5, H * 0.5, W / 2, H * 1.5, H * 1.05);
+    glow.addColorStop(0, "rgba(125,0,255,0.75)"); glow.addColorStop(0.55, "rgba(125,0,255,0.16)"); glow.addColorStop(1, "rgba(125,0,255,0)");
+    g.fillStyle = glow; g.fillRect(0, 0, W, H);
+    for (const s of STARS) {
+      const x = (((s.x - cam * s.z) % 2000) + 2000) % 2000, y = s.y;
+      if (x * S > W + 4 || y * S > H + 4) continue;
+      g.globalAlpha = 0.35 + s.z * 1.6; g.fillStyle = "#fff";
+      const len = mode === "fly" ? Math.min(40, (t.vx * s.z) / 22) : 0;
+      g.fillRect(x * S, y * S, Math.max(s.r, len * S), s.r);
+    }
+    g.globalAlpha = 1;
+
+    const sx = shake ? (Math.sin(now / 13) * shake * 22) : 0;
+    g.save();
+    g.scale(S, S);
+    g.translate(anchor() - cam + sx, top0());
+
+    // Earth and the on-ramp
+    if (cam < 1400) {
+      ball(-150, 660, 330, ["#4aa8ff", "#12307a"]);
+      g.fillStyle = "rgba(120,220,150,0.5)"; g.beginPath(); g.ellipse(-210, 470, 90, 46, -0.5, 0, 6.283); g.fill();
+      g.beginPath(); g.ellipse(-40, 440, 50, 24, 0.4, 0, 6.283); g.fill();
+      g.strokeStyle = "#fff"; g.lineWidth = 7; g.lineCap = "round";
+      g.beginPath(); g.moveTo(-190, 480); g.quadraticCurveTo(-80, 470, START.x + 4, START.y + 28); g.stroke();
+      g.fillStyle = "#fff"; g.font = "600 17px system-ui"; g.textAlign = "center";
+      g.save(); g.translate(-96, 498); g.rotate(-0.32); g.fillText("on-ramp", 0, 0); g.restore();
+    }
+
+    for (const b of BODIES) {
+      if (b.x < cam - viewW || b.x > cam + viewW * 1.6) continue;
+      if (b.probe) {
+        g.save(); g.translate(b.x, b.y); g.rotate(-0.4); g.strokeStyle = "#cfd3da"; g.fillStyle = "#cfd3da"; g.lineWidth = 3;
+        g.beginPath(); g.arc(0, 0, 22, Math.PI, 0); g.fill(); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 46); g.moveTo(-60, 14); g.lineTo(60, 14); g.stroke();
+        g.fillStyle = "#f3c44f"; g.beginPath(); g.arc(0, 30, 7, 0, 6.283); g.fill(); g.restore();
+      } else {
+        if (b.ring) { g.strokeStyle = "rgba(241,220,164,0.55)"; g.lineWidth = 16; g.beginPath(); g.ellipse(b.x, b.y, b.r * 1.9, b.r * 0.42, -0.35, Math.PI * 0.02, Math.PI * 0.98); g.stroke(); }
+        ball(b.x, b.y, b.r, b.c);
+        if (b.bands) { g.save(); g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.283); g.clip(); g.fillStyle = "rgba(120,60,30,0.28)"; for (const k of [-0.5, -0.12, 0.3, 0.62]) g.fillRect(b.x - b.r, b.y + k * b.r, b.r * 2, b.r * 0.14); g.fillStyle = "rgba(190,70,40,0.7)"; g.beginPath(); g.ellipse(b.x + b.r * 0.3, b.y + b.r * 0.36, b.r * 0.2, b.r * 0.11, 0, 0, 6.283); g.fill(); g.restore(); }
+        if (b.ring) { g.strokeStyle = "rgba(241,220,164,0.8)"; g.lineWidth = 16; g.beginPath(); g.ellipse(b.x, b.y, b.r * 1.9, b.r * 0.42, -0.35, Math.PI * 1.02, Math.PI * 1.98); g.stroke(); }
+      }
+      g.fillStyle = "rgba(255,255,255,0.75)"; g.font = "600 20px system-ui"; g.textAlign = "center";
+      g.fillText(b.name[0].toUpperCase() + b.name.slice(1), b.x, b.y + (b.y > 320 ? -(b.r + 24) : b.r + 40) + (b.probe ? 70 : 0));
+    }
+
+    for (const c of coins) {
+      if (c.hit) continue;
+      const y = c.y + Math.sin(now / 420 + c.ph) * 7;
+      g.shadowColor = c.type.c; g.shadowBlur = 22; g.fillStyle = c.type.c;
+      g.beginPath(); g.arc(c.x, y, 26, 0, 6.283); g.fill(); g.shadowBlur = 0;
+      g.fillStyle = c.type.ink || "#fff"; g.font = c.type.sym.length > 1 ? "700 17px system-ui" : "700 28px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(c.type.sym, c.x, y + 2); g.textBaseline = "alphabetic";
+    }
+
+    for (let i = 1; i < trail.length; i++) {
+      g.strokeStyle = `rgba(125,0,255,${(i / trail.length) * 0.75})`; g.lineWidth = (i / trail.length) * 30; g.lineCap = "round";
+      g.beginPath(); g.moveTo(trail[i - 1].x, trail[i - 1].y); g.lineTo(trail[i].x, trail[i].y); g.stroke();
+    }
+    for (const p of parts) {
+      g.globalAlpha = Math.max(0, Math.min(1, p.life * 2));
+      if (p.text) { g.fillStyle = p.c; g.font = "700 22px system-ui"; g.textAlign = "center"; g.fillText(p.text, p.x, p.y); }
+      else { g.fillStyle = p.c; g.fillRect(p.x - 4, p.y - 4, 8, 8); }
+    }
+    g.globalAlpha = 1;
+
+    let tx = t.x, ty = t.y;
+    if (drag) {
+      const v = pull();
+      tx = START.x - v.ux * v.len * 0.55; ty = START.y - v.uy * v.len * 0.55;
+      g.strokeStyle = "rgba(255,255,255,0.9)"; g.lineWidth = 4; g.setLineDash([3, 13]); g.lineCap = "round";
+      g.beginPath(); g.moveTo(START.x, START.y);
+      // where it would go for the first moment
+      for (let k = 1; k <= 9; k++) g.lineTo(START.x + v.ux * v.len * k * 0.5, START.y + v.uy * v.len * k * 0.5 * Math.exp(-k * 0.12));
+      g.stroke(); g.setLineDash([]);
+      g.fillStyle = "#fff"; g.font = "700 18px system-ui"; g.textAlign = "center";
+      g.fillText(Math.round((v.len / MAX_PULL) * 100) + "%", tx, ty - 44);
+    } else if (mode === "aim") {
+      ty += Math.sin(now / 500) * 4;
+      // a hand, of sorts: where to pull
+      const k = (now / 1400) % 1;
+      g.globalAlpha = 1 - k; g.strokeStyle = "#fff"; g.lineWidth = 3;
+      g.beginPath(); g.arc(START.x - k * 90, START.y + k * 34, 16, 0, 6.283); g.stroke(); g.globalAlpha = 1;
+    }
+    mark(tx, ty, mode === "aim" ? -0.12 : t.rot);
+    g.restore();
+  }
+
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    step(dt); draw(now);
+    requestAnimationFrame(frame);
+  }
+  reset();
+  requestAnimationFrame(frame);
+  // For checking the game from outside it.
+  window.moonfling = { state: () => ({ mode, x: t.x, vx: t.vx, y: t.y, passed, hits, au: au(t.x), coins: coins.filter((c) => !c.hit).map((c) => ({ x: c.x, y: c.y })) }), launch: (p = 1) => launch({ len: MAX_PULL * p, ux: 0.95, uy: -0.3 }), steer: (y) => (ptr = y === null ? null : { x: 0, y }), reset, au, T,
+    /** A whole flight at once, for setting the difficulty: `skill` is the share of coins the pilot goes for. */
+    sim(power, skill, seed) {
+      trial = true; reset(); launch({ len: MAX_PULL * power, ux: 0.95, uy: -0.3 }); rs = seed; let aim = null, n = 0;
+      while (mode === "fly" && n++ < 60 * 600) {
+        if (!aim || aim.hit || aim.x < t.x) { aim = coins.find((c) => !c.hit && c.x > t.x + 30 && !c.skip); if (aim && rnd2() > skill) { aim.skip = 1; aim = null; } }
+        ptr = aim ? { x: 0, y: aim.y } : null; step(1 / 60);
+      }
+      ptr = null; trial = false; return { x: Math.round(t.x), passed, hits, secs: Math.round(clock) };
+    } };
+  let r2 = 99; const rnd2 = () => ((r2 = (r2 * 48271) % 2147483647) / 2147483647);
+})();
+</script>
+</body>
+</html>
