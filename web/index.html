@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <title>Moonfling: how far can you fling it?</title>
-<meta name="description" content="Fling the logo off the on-ramp, bounce off coins and see how far across the solar system you get. A fan-made toy." />
+<meta name="description" content="Fling the logo off the on-ramp, bounce off coins and see how far across the solar system you get. A fan-made game." />
 <meta property="og:title" content="Moonfling" />
 <meta property="og:description" content="Fling it off the on-ramp, bounce off coins, see how far across the solar system you get." />
 <meta property="og:image" content="/*ORIGIN*//og.jpg" />
@@ -32,12 +32,16 @@
   #panel h1 { font-size: clamp(40px, 10vw, 76px); font-weight: 700; letter-spacing: -0.045em; line-height: 0.98; text-wrap: balance; }
   #panel p { font-size: clamp(16px, 3.8vw, 19px); line-height: 1.4; color: #cfc8dd; margin-top: 14px; text-wrap: balance; }
   #panel .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 24px; }
-  button { font: inherit; font-size: 17px; font-weight: 600; border: 0; border-radius: 999px; padding: 14px 24px; cursor: pointer; pointer-events: auto; transition: transform 0.12s, background 0.15s; }
-  button:active { transform: scale(0.96); }
+  button, a.btn { font: inherit; font-size: 17px; font-weight: 600; border: 0; border-radius: 999px; padding: 14px 24px; cursor: pointer; pointer-events: auto; transition: transform 0.12s, background 0.15s; }
+  a.btn { text-decoration: none; display: inline-block; }
+  button:active, a.btn:active { transform: scale(0.96); }
   .go { background: var(--ink); color: #000; }
   .alt { background: rgba(255, 255, 255, 0.12); color: var(--ink); }
   .alt:hover { background: rgba(255, 255, 255, 0.2); }
   #route { display: flex; gap: 10px; justify-content: center; margin-top: 22px; }
+  #route img { width: min(360px, 78vw); aspect-ratio: 16 / 9; border-radius: 14px; pointer-events: auto; display: block; }
+  #panel .row { gap: 8px; }
+  #panel.end button, #panel.end a.btn { font-size: 16px; padding: 13px 20px; }
   #route i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.16); }
   #route i.on { background: var(--c); }
   #next { font-size: 14px; color: var(--soft); margin-top: 10px; }
@@ -47,6 +51,7 @@
   #panel.end { background: rgba(0, 0, 0, 0.66); animation: fade 0.35s both; }
   @keyframes fade { from { opacity: 0; } }
   #foot { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); text-align: center; font-size: 12px; color: #6d6a75; pointer-events: none; padding: 0 16px; }
+  @media (max-width: 560px) { #foot span { display: block; } }
   #mute { position: fixed; right: 14px; bottom: max(50px, calc(env(safe-area-inset-bottom) + 42px)); background: rgba(255, 255, 255, 0.1); color: var(--soft); font-size: 13px; padding: 8px 14px; }
 </style>
 </head>
@@ -65,7 +70,7 @@
   <div class="row" id="row"></div>
 </div></div>
 <button id="mute" class="alt" aria-pressed="false">Sound on</button>
-<div id="foot">A fan-made toy for MoonPay's prompt competition. Not affiliated with MoonPay.</div>
+<div id="foot"><span>A fan-made game for MoonPay's prompt competition.</span> <span>Not affiliated with MoonPay.</span></div>
 
 <script>
 (() => {
@@ -121,7 +126,7 @@
     // The coffee from the card demo on their site: tapped, approved, $4.80.
     { k: "Coffee", sym: "4.80", c: "#fff", ink: "#000", boost: 150, w: 0.04, say: "Coffee Lab, $4.80. Approved." },
   ];
-  const MAX_PULL = 170, MAX_V = 920;
+  const MAX_PULL = 220, MAX_V = 920; // a longer pull than it needs: the logo slides back to the sign, the top speed is the same
   // cap: top speed. drag: how fast speed bleeds. grow: how quickly coins thin out. rocks: the gap between asteroids
   // near Earth; thin: how quickly that gap closes. fall and flap: the pull down and the kick of one tap.
   const T = { cap: 2000, drag: 0.2, grow: 15000, rocks: 2300, thin: 70000, fall: 1500, flap: 560 };
@@ -324,14 +329,32 @@
     const where = furthest() ? "past " + furthest() : "short of the Moon";
     $("how").textContent = (reason === "asteroid" ? `Hit an asteroid ${where}` : reason === "roadster" ? `Rear-ended a red roadster ${where}. It has been out here since 2018` : furthest() ? `Ran out of speed ${where}` : "You did not reach the Moon")
       + (hits ? `, off ${hits} coin${hits === 1 ? "" : "s"}.` : ".") + (record && hits ? " A new best." : "");
-    $("row").innerHTML = '<button class="go" id="again">Fling again</button><button class="alt" id="share">Copy score</button>';
-    // The way out as a row of dots, lit as far as this flight got.
-    $("route").innerHTML = BODIES.map((b, i) => `<i class="${i < passed ? "on" : ""}" style="--c:${b.c ? b.c[0] : "#f3c44f"}" title="${b.name}"></i>`).join("");
+    $("row").innerHTML = '<button class="go" id="again">Fling again</button><a class="btn alt" id="tweet" target="_blank" rel="noopener">Share on X</a><button class="alt" id="pic">Copy image</button><button class="alt" id="share">Copy text</button>';
     $("next").textContent = passed < BODIES.length ? `Next: ${BODIES[passed].name}, ${fmt(BODIES[passed].au)} AU out` : "Nothing left to pass. Voyager 1 is behind you.";
     $("again").onclick = reset;
+    const text = `I flung the MoonPay logo ${fmt(d)} AU${furthest() ? ", past " + furthest() : ""}. Beat that: ${location.host} @moonpay @imagooddev`;
+    // The score as a picture: shown here, and what the buttons copy or share.
+    const pic = card(d, t.x, passed, hits);
+    let shot = null; pic.toBlob((b) => (shot = b), "image/png");
+    const img = new Image(); img.alt = `Score card: ${fmt(d)} AU`; img.src = pic.toDataURL("image/png");
+    $("route").innerHTML = ""; $("route").append(img);
+    const copyPic = () => navigator.clipboard.write([new ClipboardItem({ "image/png": shot })]);
     $("share").onclick = async () => {
-      const text = `I flung the MoonPay logo ${fmt(d)} AU${furthest() ? ", past " + furthest() : ""}. Beat that: ${location.host} @moonpay`;
-      try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; } catch { $("share").textContent = text; }
+      try { await navigator.clipboard.writeText(text); $("share").textContent = "Copied"; } catch { $("next").textContent = text; }
+    };
+    $("pic").onclick = async () => {
+      try { await copyPic(); $("pic").textContent = "Image copied"; }
+      catch { const l = document.createElement("a"); l.href = img.src; l.download = "moonfling.png"; l.click(); $("pic").textContent = "Image saved"; }
+    };
+    // On a phone the share sheet takes the picture and the words together. On a desktop X's post box
+    // takes words only, so the picture goes on the clipboard to be pasted in.
+    $("tweet").href = "https://x.com/intent/post?text=" + encodeURIComponent(text);
+    $("tweet").onclick = (e) => {
+      if (shot && matchMedia("(pointer: coarse)").matches && navigator.canShare) {
+        const file = new File([shot], "moonfling.png", { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) { e.preventDefault(); navigator.share({ files: [file], text }).catch(() => {}); return; }
+      }
+      if (shot) copyPic().then(() => ($("next").textContent = "Score image copied. Paste it into the post."), () => ($("next").textContent = "Use Copy image, then paste it into the post."));
     };
     if (reason === "slow") tone(440, 0.6, "sine", 0.06, 220);
     hud();
@@ -354,26 +377,102 @@
     g.beginPath(); g.arc(10, -10, 4.7, 0, 6.283); g.fill();
     g.restore();
   }
+  /** The score as a 16:9 picture. */
+  function card(d, x, got, coinsHit) {
+    const cw = 1200, ch = 675, el = document.createElement("canvas"); el.width = cw; el.height = ch;
+    const c = el.getContext("2d");
+    c.fillStyle = "#000"; c.fillRect(0, 0, cw, ch);
+    const glow = c.createRadialGradient(1020, 60, 20, 1020, 60, 760);
+    glow.addColorStop(0, "rgba(125,0,255,0.5)"); glow.addColorStop(1, "rgba(125,0,255,0)");
+    c.fillStyle = glow; c.fillRect(0, 0, cw, ch);
+    c.fillStyle = "#fff";
+    for (const st of STARS) { c.globalAlpha = 0.25 + st.z * 2; c.beginPath(); c.arc(st.x * 0.6, st.y * 0.48, st.r, 0, 6.283); c.fill(); }
+    c.globalAlpha = 1;
+    const logo = (lx, ly, k) => {
+      c.save(); c.translate(lx, ly); c.scale(k, k);
+      c.fillStyle = P; c.beginPath(); c.roundRect(-24, -24, 48, 48, 12); c.fill();
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(-4.5, 5, 11.5, 0, 6.283); c.fill(); c.beginPath(); c.arc(10, -10, 4.7, 0, 6.283); c.fill();
+      c.restore();
+    };
+    logo(92, 88, 1.2);
+    c.fillStyle = "#fff"; c.textBaseline = "alphabetic"; c.textAlign = "left";
+    c.font = "700 34px system-ui, sans-serif"; c.fillText("Moonfling", 136, 100);
+    try { c.letterSpacing = "-7px"; } catch {}
+    c.font = "700 178px system-ui, sans-serif"; c.fillText(fmt(d) + " AU", 56, 340);
+    try { c.letterSpacing = "0px"; } catch {}
+    c.fillStyle = "#d9ccff"; c.font = "500 36px system-ui, sans-serif";
+    c.fillText("Flung the MoonPay logo " + (got ? "past " + BODIES[got - 1].name : "short of the Moon") + (coinsHit ? `, off ${coinsHit} coin${coinsHit === 1 ? "" : "s"}.` : "."), 64, 400);
+    // The way out: Earth, then every stop, lit as far as this flight got.
+    const stops = [{ x: 0, name: "Earth", c: ["#2f7fe6"] }, ...BODIES], x0 = 96, x1 = 1104, ry = 508;
+    const at = (i) => x0 + ((x1 - x0) * i) / (stops.length - 1);
+    let k = stops.length - 1;
+    for (let i = 1; i < stops.length; i++) if (x < stops[i].x) { k = i - 1 + Math.max(0, x - stops[i - 1].x) / (stops[i].x - stops[i - 1].x); break; }
+    c.lineCap = "round"; c.lineWidth = 6;
+    c.strokeStyle = "rgba(255,255,255,0.16)"; c.beginPath(); c.moveTo(x0, ry); c.lineTo(x1, ry); c.stroke();
+    c.strokeStyle = P; c.beginPath(); c.moveTo(x0, ry); c.lineTo(at(k), ry); c.stroke();
+    c.textAlign = "center"; c.font = "500 20px system-ui, sans-serif";
+    stops.forEach((b, i) => {
+      const on = i <= got;
+      c.fillStyle = on ? (b.c ? b.c[0] : "#f3c44f") : "#2b2833"; c.beginPath(); c.arc(at(i), ry, 13, 0, 6.283); c.fill();
+      c.fillStyle = on ? "#fff" : "#8d8a95"; c.fillText(b.name.replace("the ", ""), at(i), ry + 46);
+    });
+    logo(at(k), ry - 40, 0.8);
+    c.textAlign = "left"; c.fillStyle = "#fff"; c.font = "700 30px system-ui, sans-serif"; c.fillText("Beat that: " + location.host, 64, 622);
+    c.textAlign = "right"; c.fillStyle = "#8d8a95"; c.font = "400 18px system-ui, sans-serif"; c.fillText("Fan-made. Not affiliated with MoonPay.", 1136, 620);
+    return el;
+  }
   // Earth, and the ramp built out over its edge.
   const EARTH = { x: -260, y: 900, r: 520 };
   const RAIL = [[-330, 381], [-120, 386], [12, 349]];
   const rail = (k) => [(1 - k) ** 2 * RAIL[0][0] + 2 * k * (1 - k) * RAIL[1][0] + k * k * RAIL[2][0], (1 - k) ** 2 * RAIL[0][1] + 2 * k * (1 - k) * RAIL[1][1] + k * k * RAIL[2][1]];
   const ground = (x) => EARTH.y - Math.sqrt(EARTH.r ** 2 - (x - EARTH.x) ** 2);
-  const LAND = [[-470, 452, 120, 34, -0.42, "#4fb878"], [-300, 398, 104, 20, -0.06, "#58c283"], [-262, 412, 46, 10, 0.1, "#d6c58d"], [-120, 424, 70, 17, 0.3, "#4fb878"], [10, 478, 66, 16, 0.55, "#58c283"], [110, 560, 60, 18, 0.8, "#d6c58d"]];
-  const CLOUD = [[-390, 420, 80, 7, -0.25], [-200, 400, 60, 6, 0.08], [-60, 446, 70, 6, 0.4], [-330, 470, 90, 8, -0.15], [60, 520, 60, 6, 0.65], [-150, 500, 80, 7, 0.2]];
+  // Coastlines as longitude and latitude, rough but real, seen from over the Pacific side of the Americas.
+  const COAST = [
+    [[-168,66],[-162,70],[-150,70.5],[-140,69.5],[-128,70],[-115,68.5],[-105,68.5],[-95,67.5],[-88,68],[-82,69],[-80,66],[-87,64],[-93,61],[-94,58.5],[-90,57],[-85,55.5],[-82,53],[-79.5,51.5],[-79,54.5],[-77,57],[-78,60],[-78,62.5],[-73,62],[-69,59],[-65,60],[-62,57],[-58,54],[-56,52],[-60,50],[-66,50],[-65,48],[-61,46],[-66,44.5],[-70,43.5],[-70.5,41.8],[-74,40.5],[-75.5,38],[-76,35],[-79,33],[-81,31],[-80.2,27],[-80.4,25.2],[-82,26.5],[-82.8,29],[-84.5,30],[-88,30.3],[-90,29.2],[-94,29.5],[-97,27.5],[-97.7,23],[-96,19],[-94.3,18.3],[-91.5,18.6],[-90.5,21],[-87,21.5],[-88,18],[-88.5,15.8],[-84,15.8],[-83.3,12],[-83.6,10],[-81.5,8.8],[-79,9.5],[-77.5,8.5],[-78.5,7.5],[-80,7.3],[-82.5,8.2],[-85.5,10],[-87.5,13],[-91,14],[-94.5,16.2],[-98,16],[-102,17.8],[-105.5,20.5],[-106,23],[-109,26.5],[-112.5,30],[-114.6,31.5],[-112,27.5],[-109.6,23.2],[-112,25],[-114.5,28.5],[-116.5,31.5],[-118.5,34],[-121,35.5],[-123.8,39.5],[-124.2,43],[-124,47.5],[-127,50.5],[-131,54],[-135,58],[-140,60],[-147,61],[-152,59.5],[-158,57],[-163,55],[-160,58.5],[-165,61],[-165,64.5]],
+    [[-77.5,8.5],[-75,11],[-72,12],[-68,10.8],[-62,10.6],[-60,8.5],[-57,6],[-52,4.5],[-50,1],[-48,-1],[-44,-2.5],[-40,-3],[-35.2,-5.5],[-35,-9],[-39,-13],[-39,-18],[-41,-22],[-45,-23.8],[-48.5,-26],[-51,-30],[-53.5,-34],[-57,-35],[-57.5,-38],[-62,-39],[-65,-42],[-66,-46],[-69,-51],[-68.5,-54.5],[-72,-53.5],[-75,-50],[-74,-44],[-73,-38],[-71.5,-31],[-70.3,-24],[-70.3,-18.5],[-76,-14],[-79,-8],[-81,-5],[-80,-2.5],[-80,0.5],[-78,2.5],[-77.5,5.5]],
+    [[-73,78],[-60,82],[-35,83.5],[-20,81],[-19,76],[-22,71],[-28,68.5],[-37,65.5],[-43,60],[-48,61],[-52,65],[-54,69.5],[-58,75]],
+    [[-80,73.5],[-72,71.5],[-67,69],[-62,66.5],[-65,62.5],[-70,63],[-74,64.5],[-78,66],[-76,69],[-86,70],[-89,72.5]],
+    [[-117,71],[-108,73],[-102,71.5],[-106,69],[-114,69]], [[-90,76.5],[-76,78],[-62,82],[-80,83],[-92,81]],
+    [[-84.8,22],[-82,23],[-79,22.6],[-75,20.5],[-74.3,20.1],[-77.5,19.9],[-78.5,21],[-82,21.8]], [[-74.3,19.8],[-71.5,19.9],[-68.5,18.6],[-71,17.8],[-74,18.3]],
+  ];
+  const LAKES = [[[-92,46.7],[-88,48.7],[-84.7,46.6],[-87,46.4]], [[-87.8,41.8],[-86.3,41.8],[-85,45.8],[-87.3,45.5]], [[-84,46],[-80,45.5],[-81.7,43.2],[-83.5,44]], [[-83.3,41.7],[-79,42.8],[-76.3,43.9],[-79.5,43.4]]];
+  const VIEW = { lat: -8, lon: -93 }, RAD = Math.PI / 180;
+  /** A point on the globe as a point on the drawn disc. Anything round the back is pinned to the edge. */
+  function globe([lon, lat]) {
+    const p = lat * RAD, l = (lon - VIEW.lon) * RAD, p0 = VIEW.lat * RAD;
+    let x = Math.cos(p) * Math.sin(l), y = Math.cos(p0) * Math.sin(p) - Math.sin(p0) * Math.cos(p) * Math.cos(l);
+    if (Math.sin(p0) * Math.sin(p) + Math.cos(p0) * Math.cos(p) * Math.cos(l) < 0) { const n = Math.hypot(x, y) || 1; x /= n; y /= n; }
+    return [EARTH.x + EARTH.r * x, EARTH.y - EARTH.r * y];
+  }
+  const shape = (rings) => { const path = new Path2D(); for (const ring of rings) { ring.map(globe).forEach(([x, y], i) => (i ? path.lineTo(x, y) : path.moveTo(x, y))); path.closePath(); } return path; };
+  const LAND = shape(COAST), WATER = shape(LAKES);
+  // Weather: long streaks that follow the curve of the globe, drifting east.
+  const CLOUD = [[62, -150, 60, 9], [50, -140, 46, 12], [44, -70, 40, 8], [33, -128, 30, 7], [24, -64, 36, 10], [12, -120, 50, 8], [2, -100, 40, 6], [38, -100, 22, 5], [56, -95, 34, 7]];
   function earth(now) {
     const E = EARTH;
     const halo = g.createRadialGradient(E.x, E.y, E.r - 6, E.x, E.y, E.r + 46);
     halo.addColorStop(0, "rgba(120,190,255,0.55)"); halo.addColorStop(1, "rgba(120,190,255,0)");
     g.fillStyle = halo; g.beginPath(); g.arc(E.x, E.y, E.r + 46, 0, 6.283); g.fill();
     const sea = g.createRadialGradient(E.x - 150, E.y - E.r * 0.92, 30, E.x, E.y, E.r);
-    sea.addColorStop(0, "#6cc0ff"); sea.addColorStop(0.35, "#2f7fe6"); sea.addColorStop(1, "#0a2468");
+    sea.addColorStop(0, "#4aa2f0"); sea.addColorStop(0.35, "#1f66cf"); sea.addColorStop(1, "#0a2468");
     g.fillStyle = sea; g.beginPath(); g.arc(E.x, E.y, E.r, 0, 6.283); g.fill();
     g.save(); g.beginPath(); g.arc(E.x, E.y, E.r, 0, 6.283); g.clip();
-    for (const [x, y, a, b, rot, c] of LAND) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, a, b, rot, 0, 6.283); g.fill(); }
-    g.fillStyle = "rgba(255,255,255,0.6)";
-    const drift = (now / 900) % 40;
-    for (const [x, y, a, b, rot] of CLOUD) { g.beginPath(); g.ellipse(x + drift, y, a, b, rot, 0, 6.283); g.fill(); }
+    // Shallow water along the coasts, then the land: ice at the top, forest, then desert and jungle further down.
+    g.lineJoin = "round"; g.strokeStyle = "rgba(120,205,255,0.4)"; g.lineWidth = 7; g.stroke(LAND);
+    const soil = g.createLinearGradient(0, E.y - E.r, 0, E.y);
+    soil.addColorStop(0, "#f2f6f8"); soil.addColorStop(0.05, "#c9d6cf"); soil.addColorStop(0.12, "#5f9a63"); soil.addColorStop(0.3, "#3f8f52"); soil.addColorStop(0.42, "#9aa35f"); soil.addColorStop(0.52, "#c8b06e"); soil.addColorStop(0.66, "#4c9a55"); soil.addColorStop(1, "#2f8748");
+    g.fillStyle = soil; g.fill(LAND);
+    g.fillStyle = "#1f66cf"; g.fill(WATER);
+    g.strokeStyle = "rgba(255,255,255,0.34)"; g.lineCap = "round";
+    const drift = (now / 4000) % 8;
+    for (const [lat, lon, span, w] of CLOUD) {
+      g.lineWidth = w * 0.7; g.beginPath();
+      for (let i = 0; i <= 8; i++) { const k = i / 8, [x, y] = globe([lon + drift + span * k, lat + Math.sin(k * 5 + lon) * 2.4]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+      g.lineWidth = w * 0.3; g.beginPath();
+      for (let i = 0; i <= 6; i++) { const k = i / 6, [x, y] = globe([lon + drift + span * (0.2 + k * 0.5), lat - 3 + Math.cos(k * 4 + lat) * 1.6]); i ? g.lineTo(x, y) : g.moveTo(x, y); }
+      g.stroke();
+    }
     const night = g.createLinearGradient(E.x - 120, 0, E.x + E.r, 0);
     night.addColorStop(0, "rgba(2,4,30,0)"); night.addColorStop(1, "rgba(2,4,30,0.78)");
     g.fillStyle = night; g.fillRect(E.x - E.r, E.y - E.r, E.r * 2, E.r * 2);
@@ -507,7 +606,7 @@
     let tx = t.x, ty = t.y;
     if (drag) {
       const v = pull();
-      tx = START.x - v.ux * v.len * 0.55; ty = START.y - v.uy * v.len * 0.55;
+      tx = START.x - v.ux * v.len * 0.95; ty = START.y - v.uy * v.len * 0.95;
       // The band it is pulled back on, and where it would go for the first moment.
       g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 3;
       g.beginPath(); g.moveTo(RAIL[2][0], RAIL[2][1]); g.lineTo(tx, ty + 18); g.stroke();
@@ -523,7 +622,7 @@
       // Where to pull, shown as a ring sliding back.
       const k = (now / 1400) % 1;
       g.globalAlpha = 1 - k; g.strokeStyle = "#fff"; g.lineWidth = 3;
-      g.beginPath(); g.arc(START.x - k * 90, START.y + k * 34, 16, 0, 6.283); g.stroke(); g.globalAlpha = 1;
+      g.beginPath(); g.arc(START.x - k * 200, START.y + k * 30, 16, 0, 6.283); g.stroke(); g.globalAlpha = 1;
     }
     if (mode !== "done" || why === "slow") mark(tx, ty, mode === "aim" ? -0.26 : t.rot);
     if (mode === "fly" && !flaps && clock > 0.5) {

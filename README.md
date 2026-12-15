@@ -2,7 +2,7 @@
 
 Fling the logo off the on-ramp, then tap to boost up: catch coins for speed, miss the asteroids (and one red roadster), and see how far across the solar system it gets, from the Moon to Voyager 1.
 
-A fan-made toy for MoonPay's prompt competition. Not affiliated with MoonPay.
+A fan-made game for MoonPay's prompt competition. Not affiliated with MoonPay.
 
 - `web/index.html` is the whole game: one canvas, no packages, no requests to anywhere else.
 - `server.ts` serves that page and its share picture, and nothing else.
