@@ -52,6 +52,7 @@
   #panel.end { background: rgba(0, 0, 0, 0.66); animation: fade 0.35s both; }
   @keyframes fade { from { opacity: 0; } }
   #foot { position: fixed; left: 0; right: 0; bottom: max(10px, env(safe-area-inset-bottom)); text-align: center; font-size: 12px; color: #6d6a75; pointer-events: none; padding: 0 16px; }
+  #foot a { color: inherit; text-decoration: underline; text-underline-offset: 2px; pointer-events: auto; }
   @media (max-width: 560px) { #foot span { display: block; } }
   #mute { position: fixed; right: 14px; bottom: max(50px, calc(env(safe-area-inset-bottom) + 42px)); background: rgba(255, 255, 255, 0.1); color: var(--soft); font-size: 13px; padding: 8px 14px; }
 </style>
@@ -72,7 +73,7 @@
   <div id="tip"></div>
 </div></div>
 <button id="mute" class="alt" aria-pressed="false">Sound on</button>
-<div id="foot"><span>A fan-made game for MoonPay's prompt competition.</span> <span>Not affiliated with MoonPay.</span></div>
+<div id="foot"><span>A fan-made game for <a href="https://www.moonpay.com/" target="_blank" rel="noopener">MoonPay</a>'s prompt competition.</span> <span>Not affiliated with MoonPay.</span></div>
 
 <script>
 (() => {
@@ -139,18 +140,20 @@
   // near Earth; thin: how quickly that gap closes. fall and flap: the pull down and the kick of one tap.
   const T = { cap: 2000, drag: 0.2, grow: 30000, rocks: 2300, thin: 200000, fall: 1500, flap: 560, chain: 4, step: 0.12 };
   const START = { x: 0, y: 325 };
+  const EDGE = 80000; // a little past Voyager 1 the solar system ends, and so does the flight
   const CAR_X = 9200, CAR_BOOST = 1100; // one red roadster, between Mars and Jupiter: about twice a BTC coin, and the one thing that can break the speed cap
 
   let mode = "aim", t = { x: 0, y: START.y, vx: 0, vy: 0, rot: 0 }, cam = 0, coins = [], nextCoin = 700, rocks = [], nextRock = 5200, car = null, parts = [], trail = [];
   let passed = 0, streak = 0, lastHit = -9, clock = 0, hits = 0, flaps = 0, shake = 0, turbo = 0, why = "";
   let drag = null, trial = false, auto = 0;
+  let ufo = null; // the last five seconds of a flight that got all the way out
   let best = Number(localStorage.getItem("moonfling.best") || 0);
   let rs = 7;
   const rnd = () => ((rs = (rs * 16807) % 2147483647) / 2147483647);
 
   function reset() {
     mode = "aim"; t = { x: START.x, y: START.y, vx: 0, vy: 0, rot: 0 }; cam = 0; coins = []; nextCoin = 700; rocks = []; nextRock = 5200; parts = []; trail = [];
-    passed = 0; streak = 0; lastHit = -9; clock = 0; hits = 0; flaps = 0; turbo = 0; why = ""; drag = null; car = null;
+    passed = 0; streak = 0; lastHit = -9; clock = 0; hits = 0; flaps = 0; turbo = 0; why = ""; drag = null; car = null; ufo = null;
     rs = (Date.now() % 2147483646) + 1; anc = aimAt();
     document.body.classList.remove("fly");
     const p = $("panel"); p.className = "start";
@@ -274,7 +277,7 @@
         let y = lo + 30 + rnd() * (hi - lo - 60);
         // Never on top of a coin: a boost should not be a trap.
         for (const c of coins) if (Math.abs(c.x - nextRock) < 170 && Math.abs(c.y - y) < r + 100) y = c.y + (c.y > (lo + hi) / 2 ? -(r + 130) : r + 130);
-        if (Math.abs(nextRock - CAR_X) > 500) rocks.push({ x: nextRock, y, r, rot: rnd() * 6.283, spin: (rnd() - 0.5) * 1.6, shape: lumps() });
+        if (Math.abs(nextRock - CAR_X) > 500 && (sunward || nextRock < EDGE - 900)) rocks.push({ x: nextRock, y, r, rot: rnd() * 6.283, spin: (rnd() - 0.5) * 1.6, shape: lumps() });
         nextRock += T.rocks * (0.55 + rnd() * 0.9) / (1 + nextRock / T.thin);
       }
       for (const c of coins) {
@@ -307,16 +310,29 @@
         toast("Passed " + b.name, b.line);
         tone(330, 0.5, "sine", 0.07, 660);
       }
+      if (!sunward && t.x > EDGE) return taken();
       if (t.vx < 46) finish("slow");
+    }
+    if (mode === "taken") {
+      const was = ufo.t; ufo.t += dt; trail.shift();
+      if (was < 1 && ufo.t >= 1) tone(160, 2.4, "sine", 0.09, 1250);
+      if (was < 3.5 && ufo.t >= 3.5) tone(900, 0.8, "triangle", 0.08, 2600);
+      if (ufo.t > 4.7) finish("aliens");
     }
     if (trial) return;
     for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
     parts = parts.filter((p) => p.life > 0);
     shake = Math.max(0, shake - dt);
-    cam += (t.x - cam) * Math.min(1, dt * 12);
+    cam += ((ufo ? ufo.x0 : t.x) - cam) * Math.min(1, dt * 12);
     const want = mode === "aim" ? aimAt() : tall() ? 0.2 : 0.28;
     anc += (want - anc) * Math.min(1, dt * 2.5);
     hud();
+  }
+  /** Out past the edge: the saucers arrive, and the flight is theirs. */
+  function taken() {
+    if (trial) return finish("aliens");
+    mode = "taken"; ufo = { t: 0, x0: t.x, y0: t.y, sx: t.x + 210, sy: 120 }; turbo = 0;
+    $("toast").classList.remove("on"); tone(520, 0.5, "sine", 0.07, 260);
   }
   function crash(what) {
     burst(t.x, t.y, "#fff", 26); burst(t.x, t.y, P, 20); shake = 0.5;
@@ -354,15 +370,15 @@
     const d = au(t.x), record = !sunward && d > best;
     if (record) { best = d; localStorage.setItem("moonfling.best", String(d)); }
     const p = $("panel"); p.className = "end"; $("toast").classList.remove("on");
-    p.querySelector("h1").textContent = reason === "sun" ? "Too close to the Sun" : fmt(d) + " AU";
+    p.querySelector("h1").textContent = reason === "sun" ? "Too close to the Sun" : reason === "aliens" ? "First contact" : fmt(d) + " AU";
     const first = BODIES[0].name, where = furthest() ? "past " + furthest() : "short of " + first;
-    const reach = reason === "sun" ? "into the Sun" : where;
-    $("how").textContent = (reason === "sun" ? `You flung it ${fmt(d)} AU the wrong way` : reason === "asteroid" ? `Hit an asteroid ${where}` : furthest() ? `Ran out of speed ${where}` : "You did not reach " + first)
-      + tally() + (record && hits ? " A new best." : "") + (reason === "sun" ? " Go the other way." : "");
+    const reach = reason === "sun" ? "into the Sun" : reason === "aliens" ? "out of the solar system" : where;
+    $("how").textContent = (reason === "sun" ? `You flung it ${fmt(d)} AU the wrong way` : reason === "aliens" ? `You flung it ${fmt(d)} AU, clean out of the solar system` : reason === "asteroid" ? `Hit an asteroid ${where}` : furthest() ? `Ran out of speed ${where}` : "You did not reach " + first)
+      + tally() + (reason === "aliens" ? " Then the saucers took it." : record && hits ? " A new best." : "") + (reason === "sun" ? " Go the other way." : "");
     $("row").innerHTML = '<button class="go" id="again">Fling again</button><a class="btn alt" id="tweet" target="_blank" rel="noopener">Share on X</a><button class="alt" id="pic">Copy image</button><button class="alt" id="share">Copy text</button>';
-    $("next").textContent = reason === "sun" ? "Next: the on-ramp." : passed < BODIES.length ? `Next: ${BODIES[passed].name}, ${fmt(BODIES[passed].au)} AU out` : "Nothing left to pass. Voyager 1 is behind you.";
+    $("next").textContent = reason === "sun" ? "Next: the on-ramp." : reason === "aliens" ? "That is the whole way. Nobody out here takes card." : passed < BODIES.length ? `Next: ${BODIES[passed].name}, ${fmt(BODIES[passed].au)} AU out` : "Nothing left to pass. Voyager 1 is behind you.";
     $("again").onclick = again;
-    const text = `I flung the MoonPay logo ${fmt(d)} AU${sunward ? " the wrong way" : ""}${reason === "sun" ? ", straight into the Sun" : furthest() ? ", past " + furthest() : ""}. Beat that: ${location.host} @moonpay @imagooddev`;
+    const text = `I flung the MoonPay logo ${fmt(d)} AU${sunward ? " the wrong way" : ""}${reason === "sun" ? ", straight into the Sun" : reason === "aliens" ? ", out of the solar system, and aliens took it" : furthest() ? ", past " + furthest() : ""}. ${reason === "aliens" ? "Match" : "Beat"} that: ${location.host} @moonpay @imagooddev`;
     // The score as a picture: shown here, and what the buttons copy or share.
     const pic = card(d, t.x, reason === "sun" ? BODIES.length : passed, hits, reach);
     let shot = null; pic.toBlob((b) => (shot = b), "image/png");
@@ -445,7 +461,7 @@
       c.fillStyle = on ? "#fff" : "#8d8a95"; c.fillText(b.name.replace("the ", ""), at(i), ry + 46);
     });
     logo(at(k), ry - 40, 0.8);
-    c.textAlign = "left"; c.fillStyle = "#fff"; c.font = "700 30px system-ui, sans-serif"; c.fillText("Beat that: " + location.host, 64, 622);
+    c.textAlign = "left"; c.fillStyle = "#fff"; c.font = "700 30px system-ui, sans-serif"; c.fillText((why === "aliens" ? "Match that: " : "Beat that: ") + location.host, 64, 622);
     c.textAlign = "right"; c.fillStyle = "#8d8a95"; c.font = "400 18px system-ui, sans-serif"; c.fillText("Fan-made. Not affiliated with MoonPay.", 1136, 620);
     return el;
   }
@@ -857,12 +873,53 @@
       g.globalAlpha = 1 - k; g.strokeStyle = "#fff"; g.lineWidth = 3;
       g.beginPath(); g.arc(START.x - k * 200, START.y + k * 30, 16, 0, 6.283); g.stroke(); g.globalAlpha = 1;
     }
-    if (mode !== "done" || why === "slow") mark(tx, ty, mode === "aim" ? -0.26 : t.rot);
+    if (mode === "taken") abduct(now);
+    else if (mode !== "done" || why === "slow") mark(tx, ty, mode === "aim" ? -0.26 : t.rot);
     if (mode === "fly" && !flaps && clock > 0.5) {
       g.globalAlpha = 0.6 + 0.4 * Math.sin(now / 160); g.fillStyle = "#fff"; g.font = "700 20px system-ui"; g.textAlign = "center";
       txt(matchMedia("(pointer: coarse)").matches ? "Tap to boost up" : "Click or press space to boost up", t.x + 30, t.y - 52); g.globalAlpha = 1;
     }
     g.restore();
+  }
+
+  /** A flying saucer: a lit rim, a glass dome and somebody in it. */
+  function saucer(x, y, k, now) {
+    g.save(); g.translate(x, y); g.scale(k, k); g.rotate(Math.sin(now / 420 + x) * 0.05);
+    const dome = g.createLinearGradient(0, -46, 0, 0); dome.addColorStop(0, "rgba(190,255,235,0.95)"); dome.addColorStop(1, "rgba(70,200,170,0.55)");
+    g.fillStyle = dome; g.beginPath(); g.ellipse(0, -8, 36, 36, 0, Math.PI, 0); g.fill();
+    g.fillStyle = "#1d3b33"; g.beginPath(); g.ellipse(0, -16, 11, 14, 0, 0, Math.PI * 2); g.fill(); // the pilot
+    g.fillStyle = "#b8ffe0"; g.beginPath(); g.ellipse(-4.5, -19, 3, 4.6, -0.3, 0, Math.PI * 2); g.ellipse(4.5, -19, 3, 4.6, 0.3, 0, Math.PI * 2); g.fill();
+    const hull = g.createLinearGradient(0, -14, 0, 22); hull.addColorStop(0, "#e9e6f2"); hull.addColorStop(0.5, "#9d97b0"); hull.addColorStop(1, "#4b4660");
+    g.fillStyle = hull; g.beginPath(); g.ellipse(0, 0, 92, 20, 0, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#35314a"; g.beginPath(); g.ellipse(0, 9, 52, 9, 0, 0, Math.PI * 2); g.fill();
+    for (let i = 0; i < 7; i++) {
+      const lit = Math.floor(now / 110) % 7 === i;
+      g.fillStyle = lit ? "#fff" : i % 2 ? "#7dffb0" : "#b88cff"; g.beginPath(); g.arc(-72 + i * 24, 1 + Math.abs(i - 3) * -1.2, lit ? 5 : 3.6, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+  }
+  /** The ending: one saucer comes in over the logo, lifts it round and round up its beam, and leaves with it. */
+  function abduct(now) {
+    const a = ufo.t, ease = (k) => k * k * (3 - 2 * k), into = ease(Math.min(1, a / 1));
+    let sx = ufo.sx + (1 - into) * 950, sy = ufo.sy - (1 - into) * 300 + Math.sin(now / 260) * 5;
+    if (a > 3.6) { const o = a - 3.6; sx += o * o * 2600; sy -= o * o * 700; }
+    // Two more keep their distance.
+    for (let i = 0; i < 2; i++) saucer(sx + (i ? 470 : -360) + Math.cos(now / 900 + i * 2) * 60, sy + 150 + i * 190 + Math.sin(now / 600 + i) * 26, 0.42 + i * 0.1, now + i * 300);
+    const lift = Math.max(0, Math.min(1, (a - 1) / 2.4)), floor = ufo.y0 + 70;
+    if (a > 0.9 && a < 3.7) {
+      const on = Math.min(1, (a - 0.9) / 0.25) * Math.min(1, (3.7 - a) / 0.2);
+      const beam = g.createLinearGradient(0, sy, 0, floor); beam.addColorStop(0, `rgba(150,255,200,${0.5 * on})`); beam.addColorStop(1, `rgba(150,255,200,${0.05 * on})`);
+      g.fillStyle = beam; g.beginPath(); g.moveTo(sx - 30, sy + 8); g.lineTo(sx + 30, sy + 8); g.lineTo(sx + 120, floor); g.lineTo(sx - 120, floor); g.closePath(); g.fill();
+      g.strokeStyle = `rgba(210,255,230,${0.5 * on})`; g.lineWidth = 2;
+      for (let i = 0; i < 4; i++) { const k = ((now / 700 + i / 4) % 1), y = floor - (floor - sy) * k, w = 120 - 90 * k; g.beginPath(); g.ellipse(sx, y, w, w * 0.16, 0, 0, Math.PI * 2); g.stroke(); }
+    }
+    if (a < 3.45) {
+      const turn = lift * lift * Math.PI * 9, r = 78 * (1 - lift) * Math.min(1, lift * 6);
+      const x = a < 1 ? ufo.x0 + (ufo.sx - ufo.x0) * ease(a) : ufo.sx + Math.cos(turn) * r;
+      const y = a < 1 ? ufo.y0 : ufo.y0 + (sy + 24 - ufo.y0) * lift * lift + Math.sin(turn) * r * 0.2;
+      mark(x, y, t.rot + turn * 1.2, 1 - 0.78 * lift);
+    }
+    saucer(sx, sy, 1, now);
   }
 
   let last = performance.now();

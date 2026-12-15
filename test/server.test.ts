@@ -23,8 +23,9 @@ test("nothing else is served", () => {
 
 test("the page makes no request to anywhere else", () => {
   const page = String(answer("GET", "/", "https://x").body).replaceAll("http://www.w3.org/2000/svg", "");
-  // One address leaves the page, and only when Share on X is pressed: X's own post box.
-  const share = "https://x.com/intent/post?text=";
+  // Two addresses leave the page, each only when pressed: X's own post box, and MoonPay's site from the footer.
+  const share = "https://x.com/intent/post?text=", site = 'href="https://www.moonpay.com/"';
   assert.equal(page.split(share).length, 2);
-  assert.doesNotMatch(page.replace(/https:\/\/x\/og\.jpg/g, "").replace(share, ""), /https?:\/\//);
+  assert.equal(page.split(site).length, 2);
+  assert.doesNotMatch(page.replace(/https:\/\/x\/og\.jpg/g, "").replace(share, "").replace(site, ""), /https?:\/\//);
 });
