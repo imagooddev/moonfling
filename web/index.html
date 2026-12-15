@@ -344,6 +344,11 @@
     if (t.y > want + 14 && t.vy > -140) flap();
   }
 
+  /** What the flight bounced off, for the result and the card: ", off 24 coins and one roadster." */
+  function tally() {
+    const got = [hits ? hits + (hits === 1 ? " coin" : " coins") : "", car && car.hit ? "one roadster" : ""].filter(Boolean);
+    return got.length ? ", off " + got.join(" and ") + "." : ".";
+  }
   function finish(reason) {
     mode = "done"; why = reason; document.body.classList.remove("fly");
     if (trial) return;
@@ -354,7 +359,7 @@
     const first = BODIES[0].name, where = furthest() ? "past " + furthest() : "short of " + first;
     const reach = reason === "sun" ? "into the Sun" : where;
     $("how").textContent = (reason === "sun" ? `You flung it ${fmt(d)} AU the wrong way` : reason === "asteroid" ? `Hit an asteroid ${where}` : furthest() ? `Ran out of speed ${where}` : "You did not reach " + first)
-      + (hits ? `, off ${hits} coin${hits === 1 ? "" : "s"}.` : ".") + (record && hits ? " A new best." : "") + (reason === "sun" ? " Go the other way." : "");
+      + tally() + (record && hits ? " A new best." : "") + (reason === "sun" ? " Go the other way." : "");
     $("row").innerHTML = '<button class="go" id="again">Fling again</button><a class="btn alt" id="tweet" target="_blank" rel="noopener">Share on X</a><button class="alt" id="pic">Copy image</button><button class="alt" id="share">Copy text</button>';
     $("next").textContent = reason === "sun" ? "Next: the on-ramp." : passed < BODIES.length ? `Next: ${BODIES[passed].name}, ${fmt(BODIES[passed].au)} AU out` : "Nothing left to pass. Voyager 1 is behind you.";
     $("again").onclick = again;
@@ -425,7 +430,7 @@
     c.font = "700 178px system-ui, sans-serif"; c.fillText(fmt(d) + " AU", 56, 340);
     try { c.letterSpacing = "0px"; } catch {}
     c.fillStyle = "#d9ccff"; c.font = "500 36px system-ui, sans-serif";
-    c.fillText("Flung the MoonPay logo " + reach + (coinsHit ? `, off ${coinsHit} coin${coinsHit === 1 ? "" : "s"}.` : "."), 64, 400);
+    c.fillText("Flung the MoonPay logo " + reach + tally(), 64, 400);
     // The way out: Earth, then every stop, lit as far as this flight got.
     const stops = [{ x: 0, name: "Earth", c: ["#2f7fe6"] }, ...BODIES], x0 = 96, x1 = 1104, ry = 508;
     const at = (i) => x0 + ((x1 - x0) * i) / (stops.length - 1);
