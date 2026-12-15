@@ -22,7 +22,7 @@ export function answer(method: string, path: string, origin: string): Answer {
 
 export function serve(port = Number(process.env.PORT ?? 8080)) {
   return createServer((req, res) => {
-    const host = (req.headers.host ?? "moonfling.fly.dev").replace(/[^a-z0-9.:-]/gi, "");
+    const host = (req.headers.host ?? "moon.fly.dev").replace(/[^a-z0-9.:-]/gi, "");
     const proto = host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https";
     const a = answer(req.method ?? "GET", new URL(req.url ?? "/", "http://x").pathname, `${proto}://${host}`);
     res.writeHead(a.status, { "content-type": a.type ?? "text/plain", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", ...a.headers });

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { answer } from "../server.ts";
 
 test("the page is served with its own address in the share picture", () => {
-  const a = answer("GET", "/", "https://moonfling.fly.dev");
+  const a = answer("GET", "/", "https://moon.fly.dev");
   assert.equal(a.status, 200);
-  assert.match(String(a.body), /content="https:\/\/moonfling\.fly\.dev\/og\.jpg"/);
+  assert.match(String(a.body), /content="https:\/\/moon\.fly\.dev\/og\.jpg"/);
   assert.doesNotMatch(String(a.body), /\/\*ORIGIN\*\//);
   assert.match(a.headers?.["content-security-policy"] ?? "", /default-src 'none'/);
 });

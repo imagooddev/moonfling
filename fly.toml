@@ -1,6 +1,6 @@
 # One page and its share picture. Nothing is kept, so the machine stops when
 # nobody is visiting and starts again on the next request.
-app = "moonfling"
+app = "moon"
 primary_region = "ams"
 
 [[vm]]
