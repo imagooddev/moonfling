@@ -1,5 +1,7 @@
 {
   "name": "moonfling",
+  "description": "Fling the logo off the on-ramp and see how far across the solar system it gets. One page, one canvas, no packages.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": { "start": "node server.ts", "test": "node --test" },
