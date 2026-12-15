@@ -139,10 +139,10 @@
   // near Earth; thin: how quickly that gap closes. fall and flap: the pull down and the kick of one tap.
   const T = { cap: 2000, drag: 0.2, grow: 15000, rocks: 2300, thin: 70000, fall: 1500, flap: 560 };
   const START = { x: 0, y: 325 };
-  const CAR_X = 9200, CAR_BOOST = 700; // one red roadster, between Mars and Jupiter, worth more than any coin
+  const CAR_X = 9200, CAR_BOOST = 1100; // one red roadster, between Mars and Jupiter: about twice a BTC coin, and the one thing that can break the speed cap
 
   let mode = "aim", t = { x: 0, y: START.y, vx: 0, vy: 0, rot: 0 }, cam = 0, coins = [], nextCoin = 700, rocks = [], nextRock = 2700, car = null, parts = [], trail = [];
-  let passed = 0, streak = 0, lastHit = -9, clock = 0, hits = 0, flaps = 0, shake = 0, why = "";
+  let passed = 0, streak = 0, lastHit = -9, clock = 0, hits = 0, flaps = 0, shake = 0, turbo = 0, why = "";
   let drag = null, trial = false, auto = 0;
   let best = Number(localStorage.getItem("moonfling.best") || 0);
   let rs = 7;
@@ -150,7 +150,7 @@
 
   function reset() {
     mode = "aim"; t = { x: START.x, y: START.y, vx: 0, vy: 0, rot: 0 }; cam = 0; coins = []; nextCoin = 700; rocks = []; nextRock = 2700; parts = []; trail = [];
-    passed = 0; streak = 0; lastHit = -9; clock = 0; hits = 0; flaps = 0; why = ""; drag = null; car = null;
+    passed = 0; streak = 0; lastHit = -9; clock = 0; hits = 0; flaps = 0; turbo = 0; why = ""; drag = null; car = null;
     rs = (Date.now() % 2147483646) + 1; anc = aimAt();
     document.body.classList.remove("fly");
     const p = $("panel"); p.className = "start";
@@ -254,7 +254,7 @@
     if (mode === "fly") {
       clock += dt;
       if (auto) pilot();
-      t.vx *= Math.exp(-T.drag * dt);
+      if (turbo > 0) turbo -= dt; else t.vx *= Math.exp(-T.drag * dt); // the roadster's lift holds its speed for a few seconds
       t.vy = Math.min(950, t.vy + T.fall * dt);
       t.x += t.vx * dt; t.y += t.vy * dt;
       const lo = LO(), hi = HI();
@@ -283,7 +283,7 @@
         if (Math.hypot(c.x - t.x, c.y - t.y) < 62) {
           c.hit = 1; hits++;
           streak = clock - lastHit < 2.4 ? streak + 1 : 1; lastHit = clock;
-          t.vx = Math.min(T.cap, t.vx + c.type.boost * (1 + Math.min(4, streak - 1) * 0.12));
+          t.vx = Math.max(t.vx, Math.min(T.cap, t.vx + c.type.boost * (1 + Math.min(4, streak - 1) * 0.12)));
           burst(c.x, c.y, c.type.c, 14); shake = 0.18;
           tone(520 + streak * 70, 0.16, "triangle", 0.09, 900 + streak * 90);
           if (!trial) parts.push({ x: c.x, y: c.y - 30, vx: 0, vy: -60, life: 0.9, text: c.type.say || "+" + c.type.k + (streak > 1 ? "  x" + streak : ""), c: "#fff" });
@@ -293,11 +293,12 @@
       for (const r of rocks) { r.rot += r.spin * dt; if (Math.hypot(r.x - t.x, r.y - t.y) < r.r * 0.86 + 17) return crash("asteroid"); }
       rocks = rocks.filter((r) => r.x > cam - viewW);
       // The roadster is a lift, the biggest there is: it has been going this way since 2018.
-      if (car && !car.hit && Math.abs(car.x - t.x) < 100 && Math.abs(car.y - t.y) < 48) {
-        car.hit = 1; t.vx = Math.min(T.cap, t.vx + CAR_BOOST);
-        burst(car.x, car.y, "#ff3b30", 22); burst(car.x, car.y, "#fff", 12); shake = 0.3;
-        tone(300, 0.45, "triangle", 0.1, 1400);
-        if (!trial) parts.push({ x: car.x, y: car.y - 50, vx: 0, vy: -60, life: 1.3, text: "+ROADSTER", c: "#fff" });
+      if (car && !car.hit && Math.abs(car.x - t.x) < 100 && Math.abs(car.y - t.y) < 70) {
+        car.hit = 1; t.vx = Math.min(T.cap + 700, t.vx + CAR_BOOST); turbo = 3.5;
+        burst(car.x, car.y, "#ff3b30", 40); burst(car.x, car.y, "#fff", 24); burst(car.x, car.y, "#ffd76a", 18); shake = 0.6;
+        tone(220, 0.7, "sawtooth", 0.1, 1760); tone(660, 0.5, "triangle", 0.09, 1980);
+        toast("Caught the roadster", "The biggest boost out here. It has been driving since 2018.");
+        if (!trial) parts.push({ x: car.x, y: car.y - 50, vx: 0, vy: -60, life: 1.6, text: "+ROADSTER", c: "#ffd76a" });
       }
 
       const end = BODIES.at(-1);
@@ -821,7 +822,7 @@
     }
 
     for (let i = 1; i < trail.length; i++) {
-      g.strokeStyle = `rgba(125,0,255,${(i / trail.length) * 0.75})`; g.lineWidth = (i / trail.length) * 30; g.lineCap = "round";
+      g.strokeStyle = turbo > 0 ? `rgba(255,${Math.round(70 + 140 * (i / trail.length))},48,${(i / trail.length) * 0.9})` : `rgba(125,0,255,${(i / trail.length) * 0.75})`; g.lineWidth = (i / trail.length) * (turbo > 0 ? 42 : 30); g.lineCap = "round";
       g.beginPath(); g.moveTo(trail[i - 1].x, trail[i - 1].y); g.lineTo(trail[i].x, trail[i].y); g.stroke();
     }
     for (const p of parts) {
