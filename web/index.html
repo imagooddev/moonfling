@@ -21,7 +21,7 @@
   .hud .big { font-size: clamp(30px, 6vw, 46px); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
   .hud .sub { font-size: 14px; color: var(--soft); margin-top: 6px; }
   .hud .r { text-align: right; }
-  #clock { position: fixed; left: 18px; bottom: max(58px, calc(env(safe-area-inset-bottom) + 50px)); font-size: 14px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; pointer-events: none; }
+  #pace { position: fixed; left: 18px; bottom: max(58px, calc(env(safe-area-inset-bottom) + 50px)); font-size: 14px; font-weight: 600; color: var(--soft); font-variant-numeric: tabular-nums; pointer-events: none; }
   #toast { position: fixed; left: 50%; top: 24%; transform: translate(-50%, 0); width: min(88vw, 560px); text-align: center; pointer-events: none; opacity: 0; }
   #toast.on { animation: toast 3.2s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
   #toast b { display: block; font-size: clamp(26px, 5.4vw, 40px); font-weight: 700; letter-spacing: -0.03em; }
@@ -62,7 +62,7 @@
   <div><div class="big" id="dist">0.00 AU</div><div class="sub" id="where">On the on-ramp</div></div>
   <div class="r"><div class="big" id="speed" style="font-size:clamp(20px,4vw,28px)"></div><div class="sub" id="best"></div></div>
 </div>
-<div id="clock">9:41</div>
+<div id="pace"></div>
 <div id="toast"><b></b><span></span></div>
 <div id="panel" class="start"><div>
   <h1>How far can you fling it?</h1>
@@ -195,9 +195,8 @@
     $("where").textContent = mode === "aim" ? (sunward ? "On the off-ramp" : "On the on-ramp") : furthest() ? "Past " + furthest() : "Leaving Earth";
     $("speed").textContent = mode === "fly" && streak > 1 && clock - lastHit < 2.4 ? "x" + streak + " streak" : "";
     $("best").textContent = best ? "Best " + fmt(best) + " AU" : "";
-    // The clock starts where every demo phone does.
-    const s = 41 * 60 + 9 * 3600 + Math.floor(clock);
-    $("clock").textContent = Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + (mode === "aim" ? "" : ":" + String(s % 60).padStart(2, "0"));
+    // Bottom left: how fast it is going, gold while the roadster's lift holds.
+    const pace = $("pace"); pace.textContent = mode === "fly" ? "Speed " + Math.round(t.vx).toLocaleString("en-US") : ""; pace.style.color = turbo > 0 ? "#ffd76a" : "";
   }
 
   const toWorld = (e) => ({ x: (sunward ? viewW - e.clientX / S : e.clientX / S) + cam - anchor(), y: e.clientY / S - top0() });
