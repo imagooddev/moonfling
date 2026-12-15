@@ -417,6 +417,10 @@
     c.textAlign = "right"; c.fillStyle = "#8d8a95"; c.font = "400 18px system-ui, sans-serif"; c.fillText("Fan-made. Not affiliated with MoonPay.", 1136, 620);
     return el;
   }
+  // A trial, behind ?photos: NASA's photographs in place of the drawn Earth, Moon and planets.
+  const PIC = {};
+  if (new URLSearchParams(location.search).has("photos")) for (const n of ["earth", "moon", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"]) { const im = new Image(); im.onload = () => (PIC[n] = im); im.src = "/planets/" + n + ".jpg"; }
+  const picOf = (b) => PIC[b.name.replace("the ", "").toLowerCase()];
   // Earth, and the ramp built out over its edge.
   const EARTH = { x: -260, y: 900, r: 520 };
   const RAIL = [[-330, 381], [-120, 386], [12, 349]];
@@ -452,6 +456,20 @@
     const sea = g.createRadialGradient(E.x - 150, E.y - E.r * 0.92, 30, E.x, E.y, E.r);
     sea.addColorStop(0, "#4aa2f0"); sea.addColorStop(0.35, "#1f66cf"); sea.addColorStop(1, "#0a2468");
     g.fillStyle = sea; g.beginPath(); g.arc(E.x, E.y, E.r, 0, 6.283); g.fill();
+    if (PIC.earth) {
+      // The photograph is laid on larger than the disc and higher, so North America sits under the ramp.
+      g.save(); g.beginPath(); g.arc(E.x, E.y, E.r, 0, 6.283); g.clip();
+      g.drawImage(PIC.earth, E.x - 700, 0, 1400, 1400);
+      const limb = g.createRadialGradient(E.x, E.y, E.r * 0.8, E.x, E.y, E.r);
+      limb.addColorStop(0, "rgba(40,110,220,0)"); limb.addColorStop(0.8, "rgba(70,140,235,0.25)"); limb.addColorStop(1, "rgba(150,205,255,0.75)");
+      g.fillStyle = limb; g.fillRect(E.x - E.r, E.y - E.r, E.r * 2, E.r * 2);
+      const dark = g.createLinearGradient(E.x - 120, 0, E.x + E.r, 0);
+      dark.addColorStop(0, "rgba(2,4,30,0)"); dark.addColorStop(1, "rgba(2,4,30,0.78)");
+      g.fillStyle = dark; g.fillRect(E.x - E.r, E.y - E.r, E.r * 2, E.r * 2);
+      g.restore();
+      g.strokeStyle = "rgba(170,215,255,0.7)"; g.lineWidth = 2; g.beginPath(); g.arc(E.x, E.y, E.r, Math.PI * 1.08, Math.PI * 1.72); g.stroke();
+      return;
+    }
     g.save(); g.beginPath(); g.arc(E.x, E.y, E.r, 0, 6.283); g.clip();
     // Shallow water along the coasts, then the land: ice at the top, forest, then desert and jungle further down.
     g.lineJoin = "round"; g.strokeStyle = "rgba(120,205,255,0.4)"; g.lineWidth = 7; g.stroke(LAND);
@@ -548,6 +566,15 @@
         g.save(); g.translate(b.x, b.y); g.rotate(-0.4); g.strokeStyle = "#cfd3da"; g.fillStyle = "#cfd3da"; g.lineWidth = 3;
         g.beginPath(); g.arc(0, 0, 22, Math.PI, 0); g.fill(); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 46); g.moveTo(-60, 14); g.lineTo(60, 14); g.stroke();
         g.fillStyle = "#f3c44f"; g.beginPath(); g.arc(0, 30, 7, 0, 6.283); g.fill(); g.restore();
+      } else if (picOf(b) && b.ring) {
+        // Saturn's photograph keeps its rings: black counts as nothing, so the stars stay round it.
+        const im = picOf(b), k = b.r / 162;
+        g.save(); g.globalCompositeOperation = "screen"; g.globalAlpha = 0.7;
+        g.translate(b.x, b.y); g.rotate(-0.3); g.drawImage(im, -452 * k, -222 * k, im.width * k, im.height * k); g.restore();
+      } else if (picOf(b)) {
+        g.save(); g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.283); g.clip();
+        g.drawImage(picOf(b), b.x - b.r * 1.05, b.y - b.r * 1.05, b.r * 2.1, b.r * 2.1);
+        g.fillStyle = "rgba(0,0,0,0.3)"; g.fillRect(b.x - b.r, b.y - b.r, b.r * 2, b.r * 2); g.restore();
       } else {
         if (b.ring) { g.strokeStyle = "rgba(241,220,164,0.55)"; g.lineWidth = 16; g.beginPath(); g.ellipse(b.x, b.y, b.r * 1.9, b.r * 0.42, -0.35, Math.PI * 0.02, Math.PI * 0.98); g.stroke(); }
         ball(b.x, b.y, b.r, b.c);
@@ -639,7 +666,7 @@
   // For checking the game from outside it.
   window.moonfling = {
     state: () => ({ mode, why, x: t.x, vx: t.vx, y: t.y, passed, hits, flaps, au: au(t.x) }), reset, au, T, cues,
-    launch: (p = 1) => launch({ len: MAX_PULL * p, ux: 0.95, uy: -0.3 }), flap, pilot: (skill) => (auto = skill),
+    launch: (p = 1) => launch({ len: MAX_PULL * p, ux: 0.95, uy: -0.3 }), flap, pilot: (skill) => (auto = skill), look: (x) => { t.x = x; t.vx = 60; t.y = 320; t.vy = 0; },
     /** A whole flight at once, for setting the difficulty. */
     sim(power, skill, seed) {
       trial = true; reset(); launch({ len: MAX_PULL * power, ux: 0.95, uy: -0.3 }); rs = seed; r2 = seed + 5; car.y = 150 + rnd() * 340; aim = null; tick = 0; auto = skill; let n = 0;
